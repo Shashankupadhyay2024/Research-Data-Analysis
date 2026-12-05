@@ -2,7 +2,8 @@
 BRISC preprocessing - Brain Tumor Detection project
 Finds the BRISC MRI images, keeps a smaller sample (same mix of tumor types),
 merges glioma / meningioma / pituitary into one "tumor" label, shrinks every
-image + its tumor mask to a small square, and builds train/test sets.
+image + its tumor mask to a small square, groups near-duplicate slices, and builds
+train/test sets.
 Output: brisc_prepped.npz (what every model reads), brisc_images.csv
 
 Run:    python "BRISC Data/brisc_prep.py"                       (1500 images, 80/20 split, 128x128)
@@ -76,13 +77,35 @@ y = df["label"].to_numpy()
 print(f"Images shrunk to {s}x{s}. Tumor: {y.sum():,} | No tumor: {(y == 0).sum():,}")
 
 
-# TRAIN AND TEST (stratified: same tumor-type mix in both)
+# GROUP NEAR-DUPLICATE SLICES (neighboring slices of the same patient can look almost
+# identical; if one lands in train and its twin in test, the test gets too easy)
+# Each image gets a 256-bit fingerprint: is each pixel brighter than its right neighbor
+# (on a 17x16 thumbnail)? Images whose fingerprints differ in <= 6 bits are one group.
+thumbs = np.stack([np.asarray(Image.fromarray(x).resize((17, 16), Image.BILINEAR), dtype=np.int16) for x in X])
+bits = (thumbs[:, :, 1:] > thumbs[:, :, :-1]).reshape(len(X), -1).astype(np.int16)
+group = np.arange(len(X))
+for i in range(len(X)):
+    close = np.where(np.abs(bits[i + 1:] - bits[i]).sum(1) <= 6)[0] + i + 1
+    for j in close:                                  # merge i's group and j's group
+        group[group == group[j]] = group[i]
+n_dup = len(X) - len(np.unique(group))
+print(f"Near-duplicates: {n_dup} images grouped with a look-alike (kept on the same side of the split)")
+
+
+# TRAIN AND TEST (stratified: same tumor-type mix in both; near-duplicates stay together)
 rng = np.random.default_rng(args.seed)
 train_idx, test_idx = [], []
 for t in sorted(df["tumor_type"].unique()):
-    idx = rng.permutation(np.where(df["tumor_type"] == t)[0])
-    n_test = max(1, int(round(len(idx) * args.test_size)))
-    test_idx.extend(idx[:n_test]); train_idx.extend(idx[n_test:])
+    groups = rng.permutation(np.unique(group[df["tumor_type"] == t]))
+    n_test = max(1, int(round((df["tumor_type"] == t).sum() * args.test_size)))
+    picked = []
+    for g in groups:
+        if len(picked) >= n_test:
+            break
+        picked.extend(np.where(group == g)[0])
+    test_idx.extend(picked)
+test_idx = np.unique(test_idx)
+train_idx = np.setdiff1d(np.arange(len(X)), test_idx)
 train_idx, test_idx = rng.permutation(train_idx), rng.permutation(test_idx)
 df["split"] = "train"
 df.loc[test_idx, "split"] = "test"
@@ -93,6 +116,7 @@ for name, idx in (("train", train_idx), ("test", test_idx)):
     out[f"tumor_{name}"] = df["tumor_type"].to_numpy()[idx]
     out[f"plane_{name}"] = df["plane"].to_numpy()[idx]
     out[f"files_{name}"] = df["file"].to_numpy()[idx]
+    out[f"group_{name}"] = group[idx]                # near-duplicate group id
 npz_path = os.path.join(HERE, "brisc_prepped.npz")
 np.savez_compressed(npz_path, **out)
 df.drop(columns=["image_path", "mask_path"]).assign(has_mask=df.mask_path != "").to_csv(

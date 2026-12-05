@@ -26,6 +26,33 @@ Run the models (see below), then `python Comparison/compare.py`. The full table 
 
 ---
 
+## Proposal checklist (what we promised → where it is)
+
+| Proposal | Where |
+|---|---|
+| Binary task: glioma + meningioma + pituitary → tumor vs. no tumor | `BRISC Data/brisc_prep.py` |
+| Resize to 224×224, 3 channels, ImageNet normalization | `common.py` (`make_batch`) |
+| Augmentation: flips, ±15° rotation, brightness/contrast, random resized crops | `common.py` (`make_batch`) |
+| Group near-duplicate slices when splitting (no leakage) | `brisc_prep.py` (train/test), `common.py` (validation) |
+| Stratified 15% validation for model selection + threshold | `common.py` (`split_validation`) |
+| Class-weighted BCE (and try focal loss) | `common.py` (`train_network`), `--focal` |
+| AdamW + cosine learning-rate schedule | `common.py` (`train_network`) |
+| **Ours:** EfficientNet-B0 + auxiliary mask head, L = BCE + λ·Dice, head dropped at test | `Mask Guided Model/mask_guided.py` |
+| Ours with ResNet-50 | `mask_guided.py --backbone resnet50` |
+| Threshold chosen on validation for ≥ 98% sensitivity | `common.py` (`pick_threshold`) |
+| B1: HOG + SVM | `HOG SVM/hog_svm.py` |
+| B2: small CNN, 4 conv blocks, no pretraining | `Small CNN/small_cnn.py` |
+| B3: ResNet-50 fine-tuned | `ResNet50/resnet50.py` |
+| B4: ViT-B/16 fine-tuned | `ViT/vit.py` |
+| Sensitivity, specificity, precision, F1, balanced accuracy, AUROC + ROC curve, confusion matrices | each `*_results.txt`, `*_confusion_matrix.png`; `Comparison/roc_curves.png` |
+| 3 random seeds, mean ± std | `--seeds 0 1 2` |
+| Sensitivity by tumor type and by imaging plane | each `*_results.txt` |
+| Ablations: mask head on/off, pretraining, weighted loss, augmentation | `mask_guided.py --no-mask / --no-pretrain / --unweighted / --no-aug` |
+| Grad-CAM localization: IoU + pointing game vs. expert masks | each `*_results.txt`, `*_gradcam.png` |
+| Failure cases: qualitative review of false negatives / false positives | each `*_failures.png` |
+
+---
+
 ## What's in this repo
 
 ```
@@ -56,6 +83,7 @@ When you run a model, its results are saved next to its script:
 - `<name>_results.txt`: the report card
 - `<name>_confusion_matrix.png`
 - `<name>_gradcam.png`: where the model looked
+- `<name>_failures.png`: the missed tumors and false alarms
 - `<name>_results.json`: read by `compare.py`
 
 ---
@@ -127,10 +155,28 @@ pretrained model downloads its ImageNet weights once (20–330 MB).
 
 A laptop without a GPU is a few times slower.
 
-**For the final numbers, run 3 seeds** to get mean ± std:
+### Final results: everything in the proposal (3 seeds each)
+
+This takes about 3.5 hours on one MacBook, so split it across the three of us. Each part takes
+about 1 hour. Run your part, then push (see "Before you push changes"). Once all three parts
+are pushed, anyone can `git pull` and run `python Comparison/compare.py`.
+
+**Part 1: baselines B1, B2, B4**
 
 ```bash
-python "Mask Guided Model/mask_guided.py" --seeds 0 1 2
+python "HOG SVM/hog_svm.py" && python "Small CNN/small_cnn.py" --seeds 0 1 2 && python ViT/vit.py --seeds 0 1 2
+```
+
+**Part 2: B3 + our model**
+
+```bash
+python ResNet50/resnet50.py --seeds 0 1 2 && python "Mask Guided Model/mask_guided.py" --seeds 0 1 2 && python "Mask Guided Model/mask_guided.py" --seeds 0 1 2 --no-mask && python "Mask Guided Model/mask_guided.py" --seeds 0 1 2 --backbone resnet50
+```
+
+**Part 3: ablations**
+
+```bash
+python "Mask Guided Model/mask_guided.py" --seeds 0 1 2 --no-pretrain && python "Mask Guided Model/mask_guided.py" --seeds 0 1 2 --unweighted && python "Mask Guided Model/mask_guided.py" --seeds 0 1 2 --no-aug && python "Mask Guided Model/mask_guided.py" --seeds 0 1 2 --focal
 ```
 
 ### Settings you can change
@@ -222,7 +268,8 @@ files_test = d["files_test"]                  # original BRISC file names
 2. **Kept a smaller sample:** 1,500 of the 6,000 images, with the same mix of tumor types (350 glioma, 409 meningioma, 439 pituitary, 302 no tumor). This keeps the data small enough for GitHub (15 MB) and training fast.
 3. **Merged labels:** glioma, meningioma and pituitary all became **tumor (1)**; no tumor stayed **(0)**.
 4. **Shrunk** every image to 128×128 grayscale, and every mask to the same size. Healthy scans get an empty mask.
-5. **Train/test split:** 80/20 stratified, so both sides have the same tumor-type mix.
+5. **Grouped near-duplicates:** neighboring slices from the same patient can look almost identical. If one landed in train and its twin in test, the test would be too easy. Each image gets a small "fingerprint", and look-alikes are always kept on the same side of every split. 15 images had a look-alike.
+6. **Train/test split:** 80/20 stratified, so both sides have the same tumor-type mix.
 
 | | Train | Test | Total |
 |---|---|---|---|
@@ -235,7 +282,7 @@ files_test = d["files_test"]                  # original BRISC file names
 **Things to keep in mind**
 - **Classes are imbalanced:** 4 tumor scans for every healthy one. Always predicting "tumor" would already get 80% accuracy, so look at sensitivity, specificity, F1 and AUROC, not just accuracy.
 - The pretrained models expect 224×224 images, so the scripts enlarge the 128×128 images on the fly.
-- BRISC slices can come from the same patient, so a random split can put similar slices in train and test. That can make results look a little better than on brand-new patients.
+- BRISC has no patient IDs, so near-duplicate grouping is the best we can do against leakage. Slices from the same patient that don't look alike can still be split up, so results on brand-new patients could be a little lower.
 
 ---
 

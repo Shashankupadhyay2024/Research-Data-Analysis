@@ -31,16 +31,23 @@ def load_data(path=DATA):
     return d
 
 
-def split_validation(y, frac=0.15, seed=0):
-    """Stratified split of the training indices into (train, validation).
-    Same seed for every model, so they are all tuned on the same validation images."""
+def split_validation(y, groups=None, frac=0.15, seed=0):
+    """Stratified split of the training indices into (train, validation), keeping
+    near-duplicate groups together. Same seed for every model, so they are all tuned
+    on the same validation images."""
     rng = np.random.default_rng(seed)
-    tr, va = [], []
+    groups = np.arange(len(y)) if groups is None else groups
+    va = []
     for k in (0, 1):
-        idx = rng.permutation(np.where(y == k)[0])
-        n_val = max(1, int(round(len(idx) * frac)))
-        va.extend(idx[:n_val]); tr.extend(idx[n_val:])
-    return rng.permutation(tr), np.array(sorted(va))
+        n_val = max(1, int(round((y == k).sum() * frac)))
+        picked = []
+        for g in rng.permutation(np.unique(groups[y == k])):
+            if len(picked) >= n_val:
+                break
+            picked.extend(np.where(groups == g)[0])
+        va.extend(picked)
+    va = np.unique(va)
+    return rng.permutation(np.setdiff1d(np.arange(len(y)), va)), va
 
 
 # --------------------------------------------------------------------------- #
@@ -200,7 +207,7 @@ def train_network(make_model, d, args, seed, mask_weight=0.0):
     torch.manual_seed(seed)
     np.random.seed(seed)
     device = get_device(args.device)
-    tr, va = split_validation(d["y_train"])
+    tr, va = split_validation(d["y_train"], d.get("group_train"))
     X, M, y = d["X_train"], d["M_train"], d["y_train"]
     model = make_model().to(device)
     print(f"\n[seed {seed}] device={device} | train {len(tr)} | validation {len(va)} | test {len(d['y_test'])}")
@@ -373,6 +380,32 @@ def evaluate(name, title, folder, d, runs, settings):
             fig.savefig(os.path.join(folder, f"{name}_gradcam.png"), dpi=150)
             plt.close(fig)
             saved.append(f"{name}_gradcam.png")
+
+        # FAILURE CASES: the most confident missed tumors and false alarms (seed 0)
+        s0 = r0["test_scores"]
+        fn = np.where((y == 1) & (pred0 == 0))[0]
+        fp = np.where((y == 0) & (pred0 == 1))[0]
+        fn, fp = fn[np.argsort(s0[fn])][:6], fp[np.argsort(-s0[fp])][:6]
+        if len(fn) or len(fp):
+            n = max(len(fn), len(fp))
+            fig, axes = plt.subplots(2, n, figsize=(2.2 * n, 6.2), squeeze=False)
+            for row, (idx, what) in enumerate(((fn, "Missed tumor"), (fp, "False alarm"))):
+                for k in range(n):
+                    a = axes[row, k]
+                    a.axis("off")
+                    if k < len(idx):
+                        i = idx[k]
+                        a.imshow(d["X_test"][i], cmap="gray")
+                        if d["M_test"][i].any():
+                            a.contour(d["M_test"][i], levels=[0.5], colors="red", linewidths=1)
+                        a.set_title(f"{what}\n{d['tumor_test'][i]}, {d['plane_test'][i]}\n"
+                                    f"score {s0[i]:.2f}", fontsize=7)
+            fig.suptitle(f"{title}: failure cases (red = expert tumor outline), "
+                         f"threshold {r0['threshold']:.2f}", fontsize=9)
+            fig.tight_layout()
+            fig.savefig(os.path.join(folder, f"{name}_failures.png"), dpi=150)
+            plt.close(fig)
+            saved.append(f"{name}_failures.png")
     except ImportError:
         pass
     print("\nSaved -> " + ", ".join(saved))

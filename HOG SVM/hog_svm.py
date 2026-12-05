@@ -46,7 +46,7 @@ print(f"HOG features: {F_train.shape[1]:,} numbers per image ({time.time() - t0:
 
 
 # TRAIN THE SVM (validation images are held out to pick the threshold, like the other models)
-tr, va = split_validation(d["y_train"])
+tr, va = split_validation(d["y_train"], d.get("group_train"))
 scaler = StandardScaler().fit(F_train[tr])                  # same scale for every feature
 svm = SVC(C=args.C, kernel="rbf", gamma="scale", class_weight="balanced")  # balanced = weight the smaller class up
 t0 = time.time()
