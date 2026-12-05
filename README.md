@@ -12,7 +12,7 @@ We look at brain MRI scans and decide, for each one, whether it shows a **tumor*
 
 ## Results
 
-Fill this in after running the models. Each model's full report card is in its own folder.
+Fill this in after running the models. Every report card and chart is in the `Results/` folder (start with `results_overview.png`).
 
 | | HOG + SVM | Small CNN | EfficientNet-B0 |
 |---|---|---|---|
@@ -35,15 +35,19 @@ Research-Data-Analysis/
 │   ├── brisc_prepped.npz       # THE ready-to-use data (every model reads this)
 │   └── brisc_images.csv        # which image went where (open in Excel)
 ├── HOG SVM/
-│   ├── hog_svm.py              # Model 1: HOG features + SVM
-│   ├── hog_svm_results.txt     # report card
-│   └── hog_svm_confusion_matrix.png
+│   └── hog_svm.py              # Model 1: HOG features + SVM
 ├── Small CNN/
-│   ├── small_cnn.py            # Model 2: CNN from scratch
-│   └── ... results + confusion matrix
+│   └── small_cnn.py            # Model 2: CNN from scratch
 ├── EfficientNet/
-│   ├── efficientnet.py         # Model 3: pretrained EfficientNet-B0
-│   └── ... results + confusion matrix
+│   └── efficientnet.py         # Model 3: pretrained EfficientNet-B0
+├── Results/                    # EVERYTHING the models produce lands here
+│   ├── make_charts.py          # builds the charts below from the models' predictions
+│   ├── results_overview.png    # all charts + sample scans on one page
+│   ├── dataset_counts.png      # tumor / no-tumor scans in train and test
+│   ├── model_comparison.png    # accuracy, recall, specificity, F1 per model
+│   ├── tumor_counts.png        # tumors found by each model vs. the real number
+│   ├── sample_predictions.png  # test scans with what each model said
+│   └── <model>_results.txt, <model>_confusion_matrix.png, <model>_predictions.npy
 ├── brisc/                      # raw images (not on GitHub)
 ├── requirements.txt
 └── README.md
@@ -94,10 +98,10 @@ You'll know it's active when you see `(.venv)` at the start of your terminal lin
 From the project folder, with `.venv` active:
 
 ```bash
-python "HOG SVM/hog_svm.py" && python "Small CNN/small_cnn.py" && python EfficientNet/efficientnet.py
+python "HOG SVM/hog_svm.py" && python "Small CNN/small_cnn.py" && python EfficientNet/efficientnet.py && python Results/make_charts.py
 ```
 
-That runs all three, in about 1–3 minutes total on a laptop. Each one prints its results and saves them in its own folder.
+That runs all three models and draws the charts, in about 1–3 minutes total on a laptop. Each model prints its results; everything is saved in the `Results/` folder. Open `Results/results_overview.png` to see it all on one page.
 
 Settings you can change:
 

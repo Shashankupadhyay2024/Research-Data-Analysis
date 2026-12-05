@@ -1,5 +1,5 @@
 HOG + SVM results (C = 10.0, RBF kernel)
-Train images: 1200 | Test images: 300 | Time: 3.3s
+Train images: 1200 | Test images: 300 | Time: 3.6s
 
 Tumors found:      247 of 300 test scans (really: 240)
 

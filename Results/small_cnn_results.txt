@@ -1,5 +1,5 @@
 Small CNN results (10 epochs, lr 0.001, trained from scratch)
-Train images: 1200 | Test images: 300 | Training time: 23s
+Train images: 1200 | Test images: 300 | Training time: 22s
 
 Tumors found:      253 of 300 test scans (really: 240)
 

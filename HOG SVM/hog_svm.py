@@ -7,7 +7,7 @@ The classic (pre-deep-learning) way:
 
 Run:    python "HOG SVM/hog_svm.py"            (takes ~10 seconds)
         python "HOG SVM/hog_svm.py" --C 1
-Output: hog_svm_results.txt, hog_svm_confusion_matrix.png
+Output (in Results/): hog_svm_results.txt, hog_svm_confusion_matrix.png
 """
 import argparse
 import os
@@ -19,6 +19,8 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
 HERE = os.path.dirname(os.path.abspath(__file__))  # folder this script is in
+RESULTS = os.path.join(HERE, "..", "Results")     # every model saves its results here
+os.makedirs(RESULTS, exist_ok=True)
 
 p = argparse.ArgumentParser()
 p.add_argument("--C", type=float, default=10.0, help="SVM strictness (bigger = fewer training mistakes allowed)")
@@ -49,6 +51,7 @@ svm = SVC(C=args.C, kernel="rbf", class_weight="balanced")  # balanced = count t
 svm.fit(scaler.transform(F_train), y_train)
 y_pred = svm.predict(scaler.transform(F_test))
 run_time = time.time() - t0
+np.save(os.path.join(RESULTS, "hog_svm_predictions.npy"), y_pred)  # used by make_charts.py
 
 
 # EVALUATION + REPORT
@@ -81,7 +84,7 @@ for t in ("glioma", "meningioma", "pituitary"):
 
 report = "\n".join(lines)
 print("\n" + report)
-with open(os.path.join(HERE, "hog_svm_results.txt"), "w") as f:
+with open(os.path.join(RESULTS, "hog_svm_results.txt"), "w") as f:
     f.write(report + "\n")
 
 
@@ -101,5 +104,5 @@ ax.set_xlabel("Predicted")
 ax.set_ylabel("True")
 ax.set_title(f"HOG + SVM (accuracy = {accuracy:.3f})")
 fig.tight_layout()
-fig.savefig(os.path.join(HERE, "hog_svm_confusion_matrix.png"), dpi=150)
-print("\nSaved -> hog_svm_results.txt and hog_svm_confusion_matrix.png")
+fig.savefig(os.path.join(RESULTS, "hog_svm_confusion_matrix.png"), dpi=150)
+print("\nSaved -> Results/hog_svm_results.txt and Results/hog_svm_confusion_matrix.png")

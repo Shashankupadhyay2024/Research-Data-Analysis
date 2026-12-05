@@ -6,7 +6,7 @@ and ends with one 'tumor' score.
 
 Run:    python "Small CNN/small_cnn.py"            (takes ~1 minute)
         python "Small CNN/small_cnn.py" --epochs 15
-Output: small_cnn_results.txt, small_cnn_confusion_matrix.png
+Output (in Results/): small_cnn_results.txt, small_cnn_confusion_matrix.png
 """
 import argparse
 import os
@@ -17,6 +17,8 @@ import torch
 import torch.nn as nn
 
 HERE = os.path.dirname(os.path.abspath(__file__))  # folder this script is in
+RESULTS = os.path.join(HERE, "..", "Results")     # every model saves its results here
+os.makedirs(RESULTS, exist_ok=True)
 
 p = argparse.ArgumentParser()
 p.add_argument("--epochs", type=int, default=10, help="passes over the training images")
@@ -88,6 +90,7 @@ model.eval()
 with torch.no_grad():
     scores = torch.cat([torch.sigmoid(model(to_tensor(X_test[i:i + 64]))) for i in range(0, len(X_test), 64)])
 y_pred = (scores.cpu().numpy() > 0.5).astype(int)
+np.save(os.path.join(RESULTS, "small_cnn_predictions.npy"), y_pred)  # used by make_charts.py
 
 
 # EVALUATION + REPORT
@@ -120,7 +123,7 @@ for t in ("glioma", "meningioma", "pituitary"):
 
 report = "\n".join(lines)
 print("\n" + report)
-with open(os.path.join(HERE, "small_cnn_results.txt"), "w") as f:
+with open(os.path.join(RESULTS, "small_cnn_results.txt"), "w") as f:
     f.write(report + "\n")
 
 
@@ -140,5 +143,5 @@ ax.set_xlabel("Predicted")
 ax.set_ylabel("True")
 ax.set_title(f"Small CNN (accuracy = {accuracy:.3f})")
 fig.tight_layout()
-fig.savefig(os.path.join(HERE, "small_cnn_confusion_matrix.png"), dpi=150)
-print("\nSaved -> small_cnn_results.txt and small_cnn_confusion_matrix.png")
+fig.savefig(os.path.join(RESULTS, "small_cnn_confusion_matrix.png"), dpi=150)
+print("\nSaved -> Results/small_cnn_results.txt and Results/small_cnn_confusion_matrix.png")

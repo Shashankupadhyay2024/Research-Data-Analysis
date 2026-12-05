@@ -1,5 +1,5 @@
 EfficientNet-B0 results (5 epochs, lr 0.0003, pretrained on ImageNet)
-Train images: 1200 | Test images: 300 | Training time: 25s
+Train images: 1200 | Test images: 300 | Training time: 21s
 
 Tumors found:      236 of 300 test scans (really: 240)
 

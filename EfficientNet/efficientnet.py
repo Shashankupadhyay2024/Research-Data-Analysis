@@ -6,7 +6,7 @@ fine-tune it on our MRI scans. Borrowing that knowledge = high accuracy, few epo
 
 Run:    python EfficientNet/efficientnet.py        (takes ~1 minute; downloads 20 MB of weights once)
         python EfficientNet/efficientnet.py --epochs 8
-Output: efficientnet_results.txt, efficientnet_confusion_matrix.png
+Output (in Results/): efficientnet_results.txt, efficientnet_confusion_matrix.png
 """
 import argparse
 import os
@@ -18,6 +18,8 @@ import torch.nn as nn
 from torchvision import models
 
 HERE = os.path.dirname(os.path.abspath(__file__))  # folder this script is in
+RESULTS = os.path.join(HERE, "..", "Results")     # every model saves its results here
+os.makedirs(RESULTS, exist_ok=True)
 
 p = argparse.ArgumentParser()
 p.add_argument("--epochs", type=int, default=5, help="passes over the training images")
@@ -93,6 +95,7 @@ model.eval()
 with torch.no_grad():
     scores = torch.cat([torch.sigmoid(model(to_tensor(X_test[i:i + 64]))) for i in range(0, len(X_test), 64)])
 y_pred = (scores.cpu().numpy() > 0.5).astype(int)
+np.save(os.path.join(RESULTS, "efficientnet_predictions.npy"), y_pred)  # used by make_charts.py
 
 
 # EVALUATION + REPORT
@@ -125,7 +128,7 @@ for t in ("glioma", "meningioma", "pituitary"):
 
 report = "\n".join(lines)
 print("\n" + report)
-with open(os.path.join(HERE, "efficientnet_results.txt"), "w") as f:
+with open(os.path.join(RESULTS, "efficientnet_results.txt"), "w") as f:
     f.write(report + "\n")
 
 
@@ -145,5 +148,5 @@ ax.set_xlabel("Predicted")
 ax.set_ylabel("True")
 ax.set_title(f"EfficientNet-B0 (accuracy = {accuracy:.3f})")
 fig.tight_layout()
-fig.savefig(os.path.join(HERE, "efficientnet_confusion_matrix.png"), dpi=150)
-print("\nSaved -> efficientnet_results.txt and efficientnet_confusion_matrix.png")
+fig.savefig(os.path.join(RESULTS, "efficientnet_confusion_matrix.png"), dpi=150)
+print("\nSaved -> Results/efficientnet_results.txt and Results/efficientnet_confusion_matrix.png")
