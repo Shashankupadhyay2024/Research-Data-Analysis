@@ -1,0 +1,16 @@
+Small CNN results (10 epochs, lr 0.001, trained from scratch)
+Train images: 1200 | Test images: 300 | Training time: 23s
+
+Tumors found:      253 of 300 test scans (really: 240)
+
+Accuracy:          0.9433
+Precision:         0.9407
+Recall:            0.9917   (tumors caught)
+Specificity:       0.7500   (healthy scans cleared)
+F1:                0.9655
+
+Missed tumors: 2 | False alarms: 15
+Tumors caught by type:
+  glioma      70 / 70
+  meningioma  80 / 82
+  pituitary   88 / 88

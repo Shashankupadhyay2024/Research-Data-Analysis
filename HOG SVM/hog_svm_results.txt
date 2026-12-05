@@ -1,0 +1,16 @@
+HOG + SVM results (C = 10.0, RBF kernel)
+Train images: 1200 | Test images: 300 | Time: 3.3s
+
+Tumors found:      247 of 300 test scans (really: 240)
+
+Accuracy:          0.9633
+Precision:         0.9636
+Recall:            0.9917   (tumors caught)
+Specificity:       0.8500   (healthy scans cleared)
+F1:                0.9774
+
+Missed tumors: 2 | False alarms: 9
+Tumors caught by type:
+  glioma      70 / 70
+  meningioma  80 / 82
+  pituitary   88 / 88

@@ -1,0 +1,16 @@
+EfficientNet-B0 results (5 epochs, lr 0.0003, pretrained on ImageNet)
+Train images: 1200 | Test images: 300 | Training time: 25s
+
+Tumors found:      236 of 300 test scans (really: 240)
+
+Accuracy:          0.9867
+Precision:         1.0000
+Recall:            0.9833   (tumors caught)
+Specificity:       1.0000   (healthy scans cleared)
+F1:                0.9916
+
+Missed tumors: 4 | False alarms: 0
+Tumors caught by type:
+  glioma      70 / 70
+  meningioma  79 / 82
+  pituitary   87 / 88

@@ -1,9 +1,8 @@
 """
 BRISC preprocessing - Brain Tumor Detection project
 Finds the BRISC MRI images, keeps a smaller sample (same mix of tumor types),
-merges glioma / meningioma / pituitary into one "tumor" label, shrinks every
-image + its tumor mask to a small square, groups near-duplicate slices, and builds
-train/test sets.
+labels each one tumor (1) or no tumor (0), shrinks it to a small grayscale square,
+and builds train/test sets.
 Output: brisc_prepped.npz (what every model reads), brisc_images.csv
 
 Run:    python "BRISC Data/brisc_prep.py"                       (1500 images, 80/20 split, 128x128)
@@ -36,94 +35,55 @@ p.add_argument("--seed", type=int, default=42)
 args = p.parse_args()
 
 
-# FIND THE IMAGES AND MASKS
-images, masks = {}, {}
-for f in glob(os.path.join(args.data_dir, "**", "*.*"), recursive=True):
-    stem, ext = os.path.splitext(os.path.basename(f))
-    if not NAME.search(stem):
-        continue
-    if ext.lower() == ".jpg":
+# FIND THE IMAGES
+images = {}
+for f in glob(os.path.join(args.data_dir, "**", "*.jpg"), recursive=True):
+    stem = os.path.splitext(os.path.basename(f))[0]
+    if NAME.search(stem):
         images.setdefault(stem, f)          # BRISC has 2 copies of tumor images; keep one
-    elif ext.lower() == ".png" and os.path.basename(os.path.dirname(f)).lower() == "masks":
-        masks[stem] = f
 if not images:
-    raise SystemExit(f"No BRISC images found in {os.path.abspath(args.data_dir)} (see README: Getting the data)")
+    raise SystemExit(f"No BRISC images found in {os.path.abspath(args.data_dir)} (see README)")
 
 rows = []
 for stem, f in sorted(images.items()):
     _, code, plane = NAME.search(stem).groups()
-    rows.append({"file": stem, "tumor_type": TUMOR_TYPES[code.lower()], "plane": PLANES[plane.lower()],
-                 "label": int(code.lower() not in ("no", "nt")), "image_path": f, "mask_path": masks.get(stem, "")})
+    tumor_type = TUMOR_TYPES[code.lower()]
+    rows.append({"file": stem, "tumor_type": tumor_type, "plane": PLANES[plane.lower()],
+                 "label": int(tumor_type != "no_tumor"), "path": f})
 df = pd.DataFrame(rows)
-print(f"Found {len(df):,} images ({(df.mask_path != '').sum():,} with tumor masks)")
+print(f"Found {len(df):,} images")
 
 
 # KEEP A SMALLER SAMPLE (same mix of tumor types)
 if args.keep < len(df):
     df = df.groupby("tumor_type", group_keys=False).sample(frac=args.keep / len(df), random_state=args.seed)
 df = df.reset_index(drop=True)
-print(f"Keeping {len(df):,} images")
 
 
-# LOAD + SHRINK EVERY IMAGE AND MASK
-s = args.size
-X = np.zeros((len(df), s, s), dtype=np.uint8)       # grayscale MRI, 0-255
-M = np.zeros((len(df), s, s), dtype=bool)           # tumor mask (all False for healthy scans)
-for i, r in df.iterrows():
-    X[i] = np.asarray(Image.open(r.image_path).convert("L").resize((s, s), Image.BILINEAR))
-    if r.mask_path:
-        M[i] = np.asarray(Image.open(r.mask_path).convert("L").resize((s, s), Image.NEAREST)) > 127
+# LOAD + SHRINK EVERY IMAGE (grayscale, values 0-255)
+X = np.stack([np.asarray(Image.open(f).convert("L").resize((args.size, args.size), Image.BILINEAR))
+              for f in df["path"]])
 y = df["label"].to_numpy()
-print(f"Images shrunk to {s}x{s}. Tumor: {y.sum():,} | No tumor: {(y == 0).sum():,}")
+print(f"Kept {len(df):,} images, shrunk to {args.size}x{args.size}. Tumor: {y.sum():,} | No tumor: {(y == 0).sum():,}")
 
 
-# GROUP NEAR-DUPLICATE SLICES (neighboring slices of the same patient can look almost
-# identical; if one lands in train and its twin in test, the test gets too easy)
-# Each image gets a 256-bit fingerprint: is each pixel brighter than its right neighbor
-# (on a 17x16 thumbnail)? Images whose fingerprints differ in <= 6 bits are one group.
-thumbs = np.stack([np.asarray(Image.fromarray(x).resize((17, 16), Image.BILINEAR), dtype=np.int16) for x in X])
-bits = (thumbs[:, :, 1:] > thumbs[:, :, :-1]).reshape(len(X), -1).astype(np.int16)
-group = np.arange(len(X))
-for i in range(len(X)):
-    close = np.where(np.abs(bits[i + 1:] - bits[i]).sum(1) <= 6)[0] + i + 1
-    for j in close:                                  # merge i's group and j's group
-        group[group == group[j]] = group[i]
-n_dup = len(X) - len(np.unique(group))
-print(f"Near-duplicates: {n_dup} images grouped with a look-alike (kept on the same side of the split)")
-
-
-# TRAIN AND TEST (stratified: same tumor-type mix in both; near-duplicates stay together)
+# TRAIN AND TEST (stratified: same tumor-type mix in both)
 rng = np.random.default_rng(args.seed)
 train_idx, test_idx = [], []
 for t in sorted(df["tumor_type"].unique()):
-    groups = rng.permutation(np.unique(group[df["tumor_type"] == t]))
-    n_test = max(1, int(round((df["tumor_type"] == t).sum() * args.test_size)))
-    picked = []
-    for g in groups:
-        if len(picked) >= n_test:
-            break
-        picked.extend(np.where(group == g)[0])
-    test_idx.extend(picked)
-test_idx = np.unique(test_idx)
-train_idx = np.setdiff1d(np.arange(len(X)), test_idx)
+    idx = rng.permutation(np.where(df["tumor_type"] == t)[0])
+    n_test = max(1, int(round(len(idx) * args.test_size)))
+    test_idx.extend(idx[:n_test]); train_idx.extend(idx[n_test:])
 train_idx, test_idx = rng.permutation(train_idx), rng.permutation(test_idx)
 df["split"] = "train"
 df.loc[test_idx, "split"] = "test"
 
-out = {}
-for name, idx in (("train", train_idx), ("test", test_idx)):
-    out[f"X_{name}"], out[f"M_{name}"], out[f"y_{name}"] = X[idx], M[idx], y[idx]
-    out[f"tumor_{name}"] = df["tumor_type"].to_numpy()[idx]
-    out[f"plane_{name}"] = df["plane"].to_numpy()[idx]
-    out[f"files_{name}"] = df["file"].to_numpy()[idx]
-    out[f"group_{name}"] = group[idx]                # near-duplicate group id
-npz_path = os.path.join(HERE, "brisc_prepped.npz")
-np.savez_compressed(npz_path, **out)
-df.drop(columns=["image_path", "mask_path"]).assign(has_mask=df.mask_path != "").to_csv(
-    os.path.join(HERE, "brisc_images.csv"), index=False)
+np.savez_compressed(os.path.join(HERE, "brisc_prepped.npz"),
+                    X_train=X[train_idx], y_train=y[train_idx], X_test=X[test_idx], y_test=y[test_idx],
+                    tumor_test=df["tumor_type"].to_numpy()[test_idx], files_test=df["file"].to_numpy()[test_idx])
+df.drop(columns="path").to_csv(os.path.join(HERE, "brisc_images.csv"), index=False)
 
 print("\nImages per split:")
 print(pd.crosstab(df["tumor_type"], df["split"], margins=True, margins_name="total")[["train", "test", "total"]].to_string())
-print(f"\nTrain: {out['X_train'].shape} | Test: {out['X_test'].shape}")
-print(f"brisc_prepped.npz is {os.path.getsize(npz_path) / 1e6:.1f} MB")
+print(f"\nTrain: {X[train_idx].shape} | Test: {X[test_idx].shape}")
 print("Saved -> brisc_prepped.npz and brisc_images.csv")
