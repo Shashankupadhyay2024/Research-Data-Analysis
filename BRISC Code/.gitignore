@@ -1,0 +1,24 @@
+# Dataset (downloaded by download_data.py; ~260 MB) — never commit it
+data/
+
+# Model checkpoints are large (EfficientNet ~20 MB, ResNet-50 ~100 MB, ViT ~330 MB).
+# Everything else in runs/ (metrics.json, *_preds.csv, history.csv) is small: commit it
+# so the team can merge results from different computers.
+*.pt
+*.pth
+
+# Smoke-test outputs
+runs_quick/
+results_quick/
+
+# Python / OS / editors
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

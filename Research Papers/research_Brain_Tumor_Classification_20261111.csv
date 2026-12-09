@@ -1,0 +1,21 @@
+title,authors,publication,year,abstract,scholar_link,pdf_link
+Deep learning for brain tumor classification,"JS Paul, AJ Plassard, BA Landman…","Medical imaging 2017 …, 2017",spiedigitallibrary.org,"… through the classification of brain tumor types from patient brain images. Brain images require
+… Our goal is to confidently identify brain cancer types to improve care efficiency, leaving the …",https://www.spiedigitallibrary.org/conference-proceedings-of-spie/10137/1013710/Deep-learning-for-brain-tumor-classification/10.1117/12.2254195.short,
+Brain tumor classification using deep CNN features via transfer learning,"S Deepak, PM Ameer","Computers in biology and medicine, 2019",Elsevier,"… tumor detection, classification, and grading. CAD-based brain tumor classification into benign
+and malignant tumors is … Grading of glioma, which is a major class of malignant tumors, is …",https://www.sciencedirect.com/science/article/pii/S0010482519302148,
+Brain tumor classification using convolutional neural networks,"J Seetha, SS Raja","Biomedical & Pharmacology Journal, 2018",academia.edu,"… brain tumor classification with high accuracy, performance and low complexity. In the conventional
+brain tumor classification … and SVM and DNN based classification are carried out. The …",https://www.academia.edu/download/73676242/1362af5899a45b420993af9ad9025dc6aedf.pdf,https://www.academia.edu/download/73676242/1362af5899a45b420993af9ad9025dc6aedf.pdf
+Brain tumor classification using convolutional neural network,"N Abiwinanda, M Hanif, ST Hesaputra…","World Congress on …, 2018",Springer,"… involve region-based tumor segmentation prior to feature extraction and classification. In
+this paper, we propose an automatic brain tumor segmentation/classification method based on …",https://link.springer.com/chapter/10.1007/978-981-10-9035-6_33,
+A hybrid deep learning-based approach for brain tumor classification,"A Raza, H Ayub, JA Khan, I Ahmad, A S. Salama…","Electronics, 2022",mdpi.com,"… and has recently been widely used for classification and detection purposes. Therefore, in …
+three types of brain tumors (BTs)—glioma, meningioma, and pituitary tumor classification—by …",https://www.mdpi.com/2079-9292/11/7/1146,
+Brain tumor classification using deep learning,"A Saleh, R Sukaik, SS Abu-Naser","… Conference on Assistive …, 2020",ieeexplore.ieee.org,"… brain tumor classification. The approach adopted for classification of brain tumors using
+segmented brain tumor … They used pre-trained VGG-19 CNN architecture for classification and …",https://ieeexplore.ieee.org/abstract/document/9328072/,
+2016 updates to the WHO brain tumor classification system: what the radiologist needs to know,"DR Johnson, JB Guerin, C Giannini, JM Morris…","Radiographics, 2017",pubs.rsna.org,"… to the WHO brain tumor classification system that are most … tumor classification schema to
+directly incorporate genetic … to the WHO primary brain tumor classification system, with special …",https://pubs.rsna.org/doi/abs/10.1148/rg.2017170037,
+Brain tumor classification using dense efficient-net,"DR Nayak, N Padhy, PK Mallick, M Zymbler, S Kumar","Axioms, 2022",mdpi.com,"… in brain image classification … -classification of the brain tumors using publicly available
+datasets. We have proposed a dense EfficientNet network for three-class brain tumor classification …",https://www.mdpi.com/2075-1680/11/1/34,
+Enhanced performance of brain tumor classification via tumor region augmentation and partition,"J Cheng, W Huang, S Cao, R Yang, W Yang, Z Yun…","PloS one, 2015",journals.plos.org,"… on the classification of three types of brain tumors (ie, meningioma, glioma, and pituitary tumor)
+in T1-… results for natural scene classification. However, this approach is not applicable for …",https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0140381,
+Deep CNN for Brain Tumor Classification: W. Ayadi et al.,"W Ayadi, W Elhamzi, I Charfi, M Atri","Neural processing letters, 2021",Springer,"… model for medical images especially for brain tumor classification, which was developed for
+other … A new model for brain tumor classification based on CNN is discussed in this paper. It …",https://link.springer.com/article/10.1007/s11063-020-10398-2,

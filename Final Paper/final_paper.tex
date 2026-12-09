@@ -1,0 +1,667 @@
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+% ---- CVPR page layout: 6.875in x 8.875in text block, 0.3125in column gap
+\usepackage[letterpaper, textwidth=6.875in, textheight=8.875in, top=1in,
+            columnsep=0.3125in, headheight=0pt, headsep=0pt, footskip=0.4in,
+            hcentering]{geometry}
+\setlength{\parindent}{1pc}
+
+% ---- Fonts and standard packages (all part of every LaTeX installation)
+\usepackage{times}
+\usepackage{xspace}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[format=plain,labelformat=simple,labelsep=period,font=small]{caption}
+\usepackage[shortlabels,inline]{enumitem}
+\usepackage[hyphens]{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+\usepackage[capitalize]{cleveref}
+\crefname{section}{Sec.}{Secs.}  \Crefname{section}{Section}{Sections}
+\crefname{table}{Tab.}{Tabs.}    \Crefname{table}{Table}{Tables}
+\crefname{figure}{Fig.}{Figs.}   \Crefname{figure}{Figure}{Figures}
+
+% ---- CVPR-style title block, abstract and headings
+\makeatletter
+\def\@maketitle{%
+  \newpage\null\vskip .375in
+  \begin{center}
+    {\Large\bfseries \@title \par}\vspace*{24pt}
+    {\large\lineskip .5em\begin{tabular}[t]{c}\@author\end{tabular}\par}
+    \vskip .5em\vspace*{12pt}
+  \end{center}}
+\renewenvironment{abstract}%
+  {\centerline{\large\bfseries Abstract}\vspace*{12pt}\noindent\itshape\ignorespaces}%
+  {\vspace*{12pt}}
+\renewcommand\section{\@startsection{section}{1}{\z@}%
+  {-10pt plus -2pt minus -2pt}{7pt}{\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+  {-8pt plus -2pt minus -2pt}{5pt}{\fontsize{11}{13}\selectfont\bfseries}}
+\renewcommand\@seccntformat[1]{\csname the#1\endcsname.~}  % "1. Introduction"
+\renewcommand\@biblabel[1]{[#1]}
+% Shorthands used by CVPR papers
+\DeclareRobustCommand\onedot{\futurelet\@let@token\@onedot}
+\def\@onedot{\ifx\@let@token.\else.\null\fi\xspace}
+\def\eg{\emph{e.g}\onedot} \def\ie{\emph{i.e}\onedot}
+\def\etc{\emph{etc}\onedot} \def\etal{\emph{et al}\onedot}
+\makeatother
+\pagestyle{plain}
+
+\begin{document}
+
+\title{Is There a Tumor? Classic Features vs.\ Deep Networks for\\
+Binary Brain Tumor Detection on the BRISC MRI Dataset}
+
+\author{
+Shashank Upadhyay,  Jacob Lee,  Neha Narige\\
+Indiana University Bloomington\\
+{\tt\small \ shaupad@iu.edu, jle62@iu.edu, nnarige@iu.edu}
+}
+
+\maketitle
+
+
+% =====================================================================
+\begin{abstract}
+Deciding whether a brain magnetic resonance slice contains a tumor is the first step in
+any computer-aided diagnosis pipeline. We study this binary task on BRISC, a
+recent expert-curated data set of 6,000 T1-weighted contrast-enhanced MRI
+slices, merging its glioma, meningioma and pituitary classes into a single
+\emph{tumor} label. Working on a laptop-sized subset of 1,500 slices, we
+compare three approaches of increasing complexity: a classic
+Histogram-of-Oriented-Gradients (HOG) descriptor with a support vector
+machine, a small convolutional network trained from scratch, and an
+ImageNet-pretrained EfficientNet-B0 that we fine-tune. All three models train
+in under 30 seconds on a MacBook Air. On 300 held test slices,
+EfficientNet-B0 reaches 98.7\% accuracy with 100\% \% precision and specificity
+and 98.3\% recall, counting 236 of the 240 tumors and no false
+alarms. The classic HOG + SVM baseline is surprisingly strong (96.3\%
+accuracy, 99.2\% recall) but raises nine false alarms, while the
+from-scratch CNN raises fifteen. We find that meningiomas are the hardest
+tumors for every model, and that accuracy alone hides large differences in
+how models treat healthy scans.
+\end{abstract}
+
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Brain tumors are among the most serious medical conditions, and magnetic
+resonance imaging (MRI) is the main tool for finding and monitoring them
+because it shows soft brain tissue in detail without ionizing radiation.
+Reading MRI scans, however, takes time and depends heavily on the experience of
+the radiologist, and a single study can contain dozens of slices. An automatic
+system that flags which slices contain a tumor could help a radiologist triage
+studies and focus attention where it is needed.
+
+% ---------------------------------------------------------------------
+% Overview figure: placed inside the Introduction so it floats to the top of the right column on page 1.
+% ---------------------------------------------------------------------
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=0.75cm, inner sep=2.5pt},
+  arr/.style={-{Stealth[length=1.6mm]}, semithick}
+]
+  \node[box, fill=gray!15, minimum width=1.25cm] (mri) {BRISC\\MRI slice};
+  \node[box, fill=blue!10, right=0.3cm of mri, minimum width=1.3cm] (pre) {Grayscale\\$128{\times}128$};
+  \node[box, fill=orange!20, right=0.55cm of pre, text width=2.3cm, yshift=0.85cm] (m1) {HOG + SVM};
+  \node[box, fill=orange!20, right=0.55cm of pre, text width=2.3cm] (m2) {Small CNN (scratch)};
+  \node[box, fill=orange!20, right=0.55cm of pre, text width=2.3cm, yshift=-0.85cm] (m3) {EfficientNet-B0\\(ImageNet, fine-tuned)};
+  \node[box, fill=green!15, below=0.45cm of m3, text width=2.3cm] (out) {Tumor / no tumor\\+ tumor count};
+  \draw[arr] (mri) -- (pre);
+  \foreach \m in {m1,m2,m3} \draw[arr] (pre.east) -- (\m.west);
+  % one shared "bus" on the right collects the three predictions
+  \coordinate (bus) at ($(m1.east)+(0.25,0)$);
+  \foreach \m in {m1,m2,m3} \draw[semithick] (\m.east) -- (\m.east -| bus);
+  \draw[arr] (bus) |- (out.east);
+\end{tikzpicture}
+\caption{\textbf{Overview.} Every MRI slice is shrunk to a small grayscale
+image and given to three classifiers of increasing complexity. Each one
+labels the slice \emph{tumor} or \emph{no tumor}, and we count how many tumors
+each model finds on a held-out test set.}
+\label{fig:overview}
+\end{figure}
+
+Most prior work on brain-tumor MRI frames the problem as \emph{multi-class}
+classification (which tumor type is this?) or as \emph{segmentation} (which
+pixels are tumor?). Before either question can be asked, a more basic one must
+be answered: \emph{is there a tumor at all?} This binary question has a
+different cost structure from the multi-class one. Missing a tumor (a false
+negative) is far worse than raising a false alarm (a false positive) that a
+human then dismisses. It is also naturally imbalanced: in BRISC, about four out
+of every five slices contain a tumor. A model that always answers ``tumor''
+would already score around 80\% accuracy while being useless. This makes the
+problem interesting from a data-mining point of view: the choice of evaluation
+metric matters as much as the choice of model.
+
+In this project we ask three questions:
+\begin{enumerate}[nosep]
+  \item How well does a classic, hand-engineered pipeline (HOG features + SVM)
+  detect tumors compared with deep networks?
+  \item How much does ImageNet pretraining help when only about a thousand
+  training images are available?
+  \item Which tumors and which healthy scans do the models get wrong, and why?
+\end{enumerate}
+To answer them, we build a small, fast, and fully reproducible pipeline on the
+BRISC dataset~\cite{fateh2026brisc} (\cref{fig:overview}). Our contributions
+are: (i) a binary tumor-detection benchmark on a stratified 1{,}500-image
+subset of BRISC, (ii) a side-by-side comparison of three models that span
+classic machine learning, a from-scratch CNN, and transfer learning, all of
+which run in seconds on a laptop, and (iii) an error analysis by tumor type that
+shows where each approach fails.
+
+% =====================================================================
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Brain tumor MRI datasets.} The BraTS benchmark~\cite{menze2015brats}
+drove much of the early progress in brain tumor analysis, but it contains
+pre-processed, multi-modal 3D volumes and focuses mainly on gliomas. The
+Figshare dataset released by Cheng~\etal~\cite{cheng2015figshare} has 3{,}064
+T1-weighted contrast-enhanced (T1-CE) slices of three tumor types but no
+healthy class. The widely used Kaggle Brain Tumor MRI
+dataset~\cite{nickparvar2021kaggle} adds a ``no tumor'' class, and
+BRISC~\cite{fateh2026brisc} re-curates it: radiologists and physicians removed
+mislabeled and corrupted images, kept only T1-weighted slices, labeled the
+imaging plane of every slice, and drew a pixel-level tumor mask for every tumor
+image. The result is 6{,}000 slices with an official 5{,}000/1{,}000 train/test
+split. We use BRISC because of this careful cleaning.
+
+\textbf{Hand-crafted features.} Before deep learning, brain tumor classifiers
+relied on manually designed features. Cheng~\etal~\cite{cheng2015figshare}
+extracted intensity-histogram, gray-level co-occurrence, and bag-of-words
+features from an enlarged tumor region split into rings, reaching up to
+91.3\% three-class accuracy with an SVM. That method, however, needs the tumor
+region to be outlined first. The Histogram of Oriented Gradients
+(HOG)~\cite{dalal2005hog} describes an image by the directions of its local
+edges and was originally designed for detecting pedestrians. Combined with a
+support vector machine (SVM)~\cite{cortes1995svm}, it is a standard classic
+baseline for image classification. We use HOG + SVM on the whole slice without
+any tumor outline.
+
+\textbf{CNNs from scratch.} Convolutional neural networks
+(CNNs)~\cite{lecun1998gradient} learn their own features from pixels.
+Abiwinanda~\etal~\cite{abiwinanda2018cnn} trained a simple CNN on the Figshare
+dataset without any prior segmentation and reached 84.2\% validation accuracy,
+which shows how hard it is to train a network from scratch on a few thousand
+medical images.
+
+\textbf{Transfer learning.} A more data-efficient approach is to start from a
+network pretrained on ImageNet~\cite{deng2009imagenet} and adapt it to MRI.
+Deepak and Ameer~\cite{deepak2019transfer} used a pretrained GoogLeNet as a
+feature extractor and reported about 98\% mean accuracy on the three-class
+Figshare task under patient-level cross-validation.
+Swati~\etal~\cite{swati2019vgg} fine-tuned VGG19 block by block on the same
+data. EfficientNet~\cite{tan2019efficientnet} scales depth, width, and
+resolution together and offers a strong accuracy-to-compute trade-off;
+Nayak~\etal~\cite{nayak2022dense} added dense layers to it and reported
+98.8\% accuracy on a four-class T1-CE dataset. On BRISC itself, the dataset
+authors benchmarked thirteen standard CNN classifiers on the four-class
+task, and EfficientNet-B0 was the best, with 99.2\% accuracy~\cite{fateh2026brisc}.
+
+\textbf{Our position.} Almost all of this work reports multi-class results and
+uses the full dataset. We focus on the binary tumor-vs-healthy decision, report
+metrics that expose the cost of each type of error, and ask how much a classic
+pipeline can still achieve next to a modern pretrained network under a small
+compute budget.
+
+% =====================================================================
+\section{Model / Algorithm}
+\label{sec:model}
+
+All three models receive the same input: a $128{\times}128$ grayscale slice
+with pixel values in $[0,255]$, labeled $y=1$ (tumor) or $y=0$ (no tumor). The
+preprocessing that produces these images is described in \cref{sec:data}.
+
+\subsection{Baseline 1: HOG + SVM}
+\label{sec:hogsvm}
+
+\textbf{Features.} We scale each image to $[0,1]$ and compute a HOG
+descriptor~\cite{dalal2005hog}: the image is divided into $8{\times}8$-pixel
+cells, a 9-bin histogram of gradient orientations is computed in each cell, and
+histograms are normalized over overlapping $2{\times}2$-cell blocks. This
+produces 8{,}100 numbers per image. Intuitively, a tumor adds a bright,
+round boundary that changes the local edge directions compared with healthy
+anatomy.
+
+\textbf{Classifier.} Features are standardized (zero mean, unit variance, using
+training statistics only) and fed to an SVM~\cite{cortes1995svm} with a radial
+basis function (RBF) kernel, $C=10$, and the default kernel width
+$\gamma = 1/(d\,\mathrm{Var}(X))$, where $d$ is the number of features. To
+handle the class imbalance we use \emph{balanced} class weights, which weight
+each class inversely to its frequency. We use
+scikit-learn~\cite{pedregosa2011sklearn} and
+scikit-image~\cite{vanderwalt2014skimage}.
+
+\subsection{Baseline 2: Small CNN from scratch}
+\label{sec:cnn}
+
+The network has four convolutional blocks with 32, 64, 128, and 256 channels.
+Each block applies a $3{\times}3$ convolution, batch
+normalization~\cite{ioffe2015batchnorm}, a ReLU, and $2{\times}2$ max pooling,
+so the spatial size halves after every block (from $128$ to $8$ pixels). Global
+average pooling turns the final feature maps into a 256-dimensional vector,
+and a linear layer outputs one logit $z$; the predicted tumor probability is
+$\sigma(z)$. The network has about 0.39\,M parameters and sees only our MRI
+data.
+
+\subsection{Our main model: fine-tuned EfficientNet-B0}
+\label{sec:effnet}
+
+We start from EfficientNet-B0~\cite{tan2019efficientnet} pretrained on
+ImageNet~\cite{deng2009imagenet} (about 4\,M parameters in the feature
+extractor) and replace its 1{,}000-way ImageNet classifier with dropout
+($p=0.2$) and a single output logit. Because the network expects color images,
+each grayscale slice is copied into three identical channels and normalized
+with the ImageNet channel means and standard deviations. All layers are
+fine-tuned. The pretrained filters already detect edges, textures, and shapes,
+so the network only needs to learn which of these patterns indicate a tumor.
+
+\subsection{Training details}
+\label{sec:training}
+
+Both networks are trained with a class-weighted binary cross-entropy loss:
+\begin{equation}
+  \mathcal{L} = -\frac{1}{N}\sum_{i=1}^{N}
+  \Big[\, w_{+}\, y_i \log \sigma(z_i) + (1-y_i)\log\big(1-\sigma(z_i)\big) \Big],
+\end{equation}
+where $w_{+} = N_{\text{neg}}/N_{\text{pos}} \approx 0.25$ down-weights the
+majority tumor class so that both classes contribute about equally. The
+small CNN uses Adam~\cite{kingma2015adam} with learning rate $10^{-3}$ for 10
+epochs. EfficientNet-B0 uses AdamW~\cite{loshchilov2019adamw} with learning
+rate $3{\times}10^{-4}$ for 5 epochs. Both use mini-batches of 32 images, and
+each batch is flipped left-to-right with probability 0.5 as data augmentation
+(a mirrored brain is still a valid brain scan). A slice is labeled
+\emph{tumor} when $\sigma(z) > 0.5$. All models are implemented in
+PyTorch~\cite{paszke2019pytorch} and run on the Apple-silicon GPU of a MacBook
+Air.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Dataset}
+\label{sec:data}
+
+\textbf{BRISC.} BRISC~\cite{fateh2026brisc} contains 6{,}000 T1-CE MRI
+slices: 1{,}401 glioma, 1{,}635 meningioma, 1{,}757 pituitary, and 1{,}207
+non-tumorous. The slices are taken in three imaging planes: axial (top-down),
+coronal (front-facing), and sagittal (side view). \Cref{fig:examples} shows one
+test slice for every class and plane. Tumors differ a lot in where they appear
+and how they look: gliomas grow inside the brain tissue, meningiomas grow from
+the membranes just under the skull, and pituitary tumors sit at the base of
+the brain near the center.
+
+\textbf{Our subset.} To keep the project fast enough for a laptop and small
+enough to share through GitHub (15\,MB), we sample 1{,}500 slices from all of
+BRISC, keeping the original class proportions. We merge the three tumor types
+into one \emph{tumor} label, convert every slice to grayscale, resize it to
+$128{\times}128$ pixels, and split the subset 80/20 into training and test sets,
+stratified by tumor type. \Cref{tab:data} gives the resulting counts. The test
+set holds 240 tumor slices and 60 healthy slices. Test slices are never used
+for training or for choosing settings.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_examples.pdf}
+\caption{\textbf{BRISC examples} from our test set after preprocessing
+($128{\times}128$ grayscale): one slice per class (columns) and imaging plane
+(rows). The three tumor types are merged into one \emph{tumor} label for our
+task.}
+\label{fig:examples}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+Class & Train & Test & Total \\
+\midrule
+Glioma      & 280 & 70 & 350 \\
+Meningioma  & 327 & 82 & 409 \\
+Pituitary   & 351 & 88 & 439 \\
+\midrule
+\textbf{Tumor (merged)} & \textbf{958} & \textbf{240} & \textbf{1{,}198} \\
+\textbf{No tumor}       & \textbf{242} & \textbf{60}  & \textbf{302} \\
+\midrule
+Total & 1{,}200 & 300 & 1{,}500 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Our BRISC subset.} 1{,}500 slices sampled with the original
+class proportions, split 80/20 stratified by tumor type. About 80\% of the
+slices contain a tumor.}
+\label{tab:data}
+\end{table}
+
+\subsection{Evaluation metrics}
+\label{sec:metrics}
+
+With TP, FN, FP, and TN as the counts of caught tumors, missed tumors, false
+alarms, and correctly cleared healthy scans, we report accuracy, precision
+$\frac{TP}{TP+FP}$, recall (sensitivity) $\frac{TP}{TP+FN}$, specificity
+$\frac{TN}{TN+FP}$, and F1, the harmonic mean of precision and recall. Recall
+measures how many tumors we catch, which is the most important property for
+screening. Specificity measures how many healthy patients we correctly clear.
+Because 80\% of the test slices contain a tumor, accuracy alone can be
+misleading, so we always look at recall and specificity together. We also
+report the \emph{tumor count}: how many of the 300 test slices each model
+labels as tumor, compared with the true 240.
+
+\subsection{Quantitative results}
+\label{sec:quant}
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccccccc}
+\toprule
+Model & Accuracy & Precision & Recall & Specificity & F1 & Tumors found & Missed & False alarms & Train time \\
+\midrule
+HOG + SVM        & 96.3 & 96.4 & \textbf{99.2} & 85.0 & 97.7 & 247 & \textbf{2} & 9 & \textbf{4\,s} \\
+Small CNN (scratch) & 94.3 & 94.1 & \textbf{99.2} & 75.0 & 96.6 & 253 & \textbf{2} & 15 & 22\,s \\
+EfficientNet-B0 (pretrained) & \textbf{98.7} & \textbf{100.0} & 98.3 & \textbf{100.0} & \textbf{99.2} & 236 & 4 & \textbf{0} & 21\,s \\
+\midrule
+\emph{Always say ``tumor''} & 80.0 & 80.0 & 100.0 & 0.0 & 88.9 & 300 & 0 & 60 & -- \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Results on our 300-slice test set} (240 tumor, 60 healthy),
+in \%. ``Tumors found'' is the number of test slices each model labels as
+tumor (the true number is 240). Training time is measured on a MacBook Air
+(Apple-silicon GPU); for HOG + SVM it includes feature extraction. The last row
+is a trivial model that always answers ``tumor''.}
+\label{tab:main}
+\end{table*}
+
+\Cref{tab:main} and \cref{fig:metrics} summarize the results.
+EfficientNet-B0 is the best model on four of the five metrics: it reaches
+98.7\% accuracy and 99.2\% F1, and it is the only model with perfect precision
+and specificity. It never labels a healthy slice as a tumor, and it finds 236
+of the 240 tumors. HOG + SVM comes second with 96.3\% accuracy. Together with
+the small CNN, it has the highest recall (99.2\%, only two missed tumors), but
+it pays for this with nine false alarms (85\% specificity). The small CNN
+trained from scratch has the same recall but the most false alarms (fifteen, or
+75\% specificity), which gives it the lowest accuracy (94.3\%).
+
+The trivial ``always tumor'' row shows why we report more than accuracy: it
+reaches 80\% accuracy and 100\% recall without looking at a single pixel, but
+its specificity is zero. The real models differ from each other mainly in
+specificity, which ranges from 75\% to 100\%, while their recall stays within
+one percentage point.
+
+The tumor counts tell the same story in a more intuitive way. The true number
+is 240. HOG + SVM reports 247 and the small CNN 253, because their false
+alarms outnumber their misses. EfficientNet-B0 reports 236: its only errors are
+four missed tumors.
+
+All three models are fast. HOG + SVM extracts features and trains in about
+4 seconds on the CPU, and both networks finish training in about 20 seconds on
+the laptop GPU.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_metrics.pdf}
+\caption{\textbf{Test metrics by model} (in \%). The models mainly differ in
+specificity, \ie, in how they treat healthy scans.}
+\label{fig:metrics}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_confusion.pdf}
+\caption{\textbf{Confusion matrices} on the test set (T = tumor, N = no
+tumor). Rows are the true labels and columns the predictions. The top-right
+cell counts missed tumors and the bottom-left cell counts false alarms.}
+\label{fig:confusion}
+\end{figure}
+
+\textbf{Errors by tumor type.} \Cref{tab:types} breaks recall down by tumor
+type. All three models catch every glioma. Every missed tumor except one is a
+meningioma: HOG + SVM and the small CNN each miss 2 of 82 meningiomas, and
+EfficientNet-B0 misses 3 meningiomas and 1 pituitary tumor. One meningioma
+slice is missed by all three models.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Model & Glioma & Meningioma & Pituitary \\
+ & (70) & (82) & (88) \\
+\midrule
+HOG + SVM       & 70 & 80 & 88 \\
+Small CNN       & 70 & 80 & 88 \\
+EfficientNet-B0 & 70 & 79 & 87 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Tumors caught by type} on the test set (number of test
+tumors of each type in parentheses).}
+\label{tab:types}
+\end{table}
+
+\subsection{Qualitative results}
+\label{sec:qual}
+
+\Cref{fig:samples} shows twelve test slices with the prediction of each model.
+The first four were chosen among the slices that at least one model got
+wrong; the rest are random examples of each class. Of the 300 test slices, 275
+are classified correctly by all three models, 24 fool one or two models, and
+only one fools all three.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_samples.pdf}
+\caption{\textbf{Test slices and model predictions.} The title is the true
+label; below each slice is what each model predicted (green \checkmark{} =
+correct, red $\times$ = wrong). A green border means all three models were
+right; red means at least one was wrong. The first four slices were chosen
+among the errors.}
+\label{fig:samples}
+\end{figure*}
+
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Pretraining is the biggest factor.} The small CNN and EfficientNet-B0
+are trained with the same loss, the same data, and the same augmentation, yet
+the pretrained network makes 4 mistakes and the from-scratch network makes 17.
+With only 242 healthy training slices, the small CNN cannot learn what normal
+anatomy looks like in every plane, so it often confuses unusual but healthy
+structures with tumors. EfficientNet-B0 starts with filters learned from over a
+million photos and only has to adapt them. This agrees with prior work, where
+transfer learning has been the most reliable way to reach high accuracy on
+small MRI datasets~\cite{deepak2019transfer,swati2019vgg,fateh2026brisc}.
+
+\textbf{Classic features are still competitive.} HOG + SVM beats the small CNN
+on accuracy, specificity, and F1 while training five times faster and needing no
+GPU. A tumor in a contrast-enhanced slice is usually a bright region with a
+sharp boundary, and HOG is designed to capture exactly such edge structure.
+For a quick screening tool on small data, a well-tuned classic pipeline is a
+strong and interpretable baseline.
+
+\textbf{Why meningiomas are hardest.} Meningiomas grow from the membranes just
+under the skull, so they usually sit at the outer edge of the brain, right next
+to the bright skull and scalp. The one slice that all three models missed
+(first image in \cref{fig:samples}) is a large, bright meningioma pressed
+against the skull. We suspect the models have learned to treat bright tissue at
+the edge of the head as normal anatomy, which would explain these misses; at
+$128{\times}128$ resolution a small meningioma can also blend into the skull
+outline. Gliomas and pituitary tumors appear in more distinctive places (inside
+the brain tissue or at its base) and were almost never missed.
+
+\textbf{Two kinds of error.} The three models make different trade-offs. HOG +
+SVM and the small CNN lean towards saying ``tumor'': they almost never miss one
+but raise false alarms. EfficientNet-B0 is more conservative: it never raises a
+false alarm but misses four tumors. In screening, a missed tumor is usually the
+more costly mistake. Because all models output a score, this trade-off can be
+tuned: lowering EfficientNet-B0's decision threshold below 0.5 would likely
+recover some of the missed tumors at the cost of a few false alarms. We used
+the default threshold of 0.5 for all models to keep the comparison simple.
+
+\textbf{Issues that arose and limitations.} Our proposal planned a larger
+study: an EfficientNet with an extra decoder that learns to draw the tumor mask
+during training, Grad-CAM heat maps to check where the model looks, ResNet-50
+and Vision Transformer baselines, ablations, and three random seeds per model.
+When we built it, the full set of experiments was estimated to take several
+hours of training on our laptops, and running it would have been hard to
+repeat across the team. We therefore narrowed the scope to the core question,
+detecting whether there is a tumor and counting tumors, with three models that
+each run in seconds, and we used a 1{,}500-slice subset at $128{\times}128$
+resolution. These choices bring limitations:
+\begin{itemize}[nosep]
+  \item \textbf{Small test set.} With only 60 healthy test slices, each false
+  alarm changes specificity by 1.7 percentage points, so small differences
+  between models should not be over-interpreted.
+  \item \textbf{One run per model.} We trained each network once; a second
+  random seed could change the small CNN's results by a few slices.
+  \item \textbf{Possible leakage.} BRISC has no patient IDs, so neighboring
+  slices from the same patient can end up in both the training and test sets.
+  This may make our numbers somewhat optimistic for brand-new patients.
+  \item \textbf{Resolution.} Resizing to $128{\times}128$ makes small tumors
+  harder to see, which may contribute to the missed meningiomas.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We studied binary brain tumor detection on the BRISC MRI dataset and compared a
+classic HOG + SVM pipeline, a small CNN trained from scratch, and a fine-tuned
+ImageNet-pretrained EfficientNet-B0. On a stratified, laptop-friendly subset of
+1{,}500 slices, EfficientNet-B0 was clearly the best model, with 98.7\%
+accuracy, perfect specificity, and 236 of 240 tumors found. The classic
+baseline remained competitive at 96.3\% accuracy. Every model found every
+glioma, while meningiomas were the hardest type. Our results also show that
+for an imbalanced medical task, recall and specificity are more informative
+than accuracy alone. In future work we would like to use the full 6{,}000
+images at a higher resolution, tune the decision threshold for screening,
+report results over several random seeds, and return to our original idea of
+training with BRISC's tumor masks so the model learns to look at the tumor
+itself.
+
+% =====================================================================
+{\small
+\begin{thebibliography}{99}
+
+\bibitem{abiwinanda2018cnn}
+N.~Abiwinanda, M.~Hanif, S.~T. Hesaputra, A.~Handayani, and T.~R. Mengko.
+\newblock Brain tumor classification using convolutional neural network.
+\newblock In {\em World Congress on Medical Physics and Biomedical
+  Engineering}. Springer, 2018.
+
+\bibitem{cheng2015figshare}
+J.~Cheng, W.~Huang, S.~Cao, R.~Yang, W.~Yang, Z.~Yun, Z.~Wang, and Q.~Feng.
+\newblock Enhanced performance of brain tumor classification via tumor region
+  augmentation and partition.
+\newblock {\em PLoS ONE}, 10(10):e0140381, 2015.
+
+\bibitem{cortes1995svm}
+C.~Cortes and V.~Vapnik.
+\newblock Support-vector networks.
+\newblock {\em Machine Learning}, 20(3):273--297, 1995.
+
+\bibitem{dalal2005hog}
+N.~Dalal and B.~Triggs.
+\newblock Histograms of oriented gradients for human detection.
+\newblock In {\em CVPR}, 2005.
+
+\bibitem{deepak2019transfer}
+S.~Deepak and P.~M. Ameer.
+\newblock Brain tumor classification using deep {CNN} features via transfer
+  learning.
+\newblock {\em Computers in Biology and Medicine}, 111:103345, 2019.
+
+\bibitem{deng2009imagenet}
+J.~Deng, W.~Dong, R.~Socher, L.-J. Li, K.~Li, and L.~Fei-Fei.
+\newblock {ImageNet}: A large-scale hierarchical image database.
+\newblock In {\em CVPR}, 2009.
+
+\bibitem{fateh2026brisc}
+A.~Fateh, Y.~Rezvani, S.~Moayedi, S.~Rezvani, F.~Fateh, M.~Fateh, and
+  V.~Abolghasemi.
+\newblock {BRISC}: Annotated dataset for brain tumor segmentation and
+  classification.
+\newblock {\em Scientific Data}, 13:361, 2026.
+
+\bibitem{ioffe2015batchnorm}
+S.~Ioffe and C.~Szegedy.
+\newblock Batch normalization: Accelerating deep network training by reducing
+  internal covariate shift.
+\newblock In {\em ICML}, 2015.
+
+\bibitem{kingma2015adam}
+D.~P. Kingma and J.~Ba.
+\newblock Adam: A method for stochastic optimization.
+\newblock In {\em ICLR}, 2015.
+
+\bibitem{lecun1998gradient}
+Y.~LeCun, L.~Bottou, Y.~Bengio, and P.~Haffner.
+\newblock Gradient-based learning applied to document recognition.
+\newblock {\em Proceedings of the IEEE}, 86(11):2278--2324, 1998.
+
+\bibitem{loshchilov2019adamw}
+I.~Loshchilov and F.~Hutter.
+\newblock Decoupled weight decay regularization.
+\newblock In {\em ICLR}, 2019.
+
+\bibitem{menze2015brats}
+B.~H. Menze, A.~Jakab, S.~Bauer, \etal
+\newblock The multimodal brain tumor image segmentation benchmark ({BRATS}).
+\newblock {\em IEEE Transactions on Medical Imaging}, 34(10):1993--2024, 2015.
+
+\bibitem{nayak2022dense}
+D.~R. Nayak, N.~Padhy, P.~K. Mallick, M.~Zymbler, and S.~Kumar.
+\newblock Brain tumor classification using dense {Efficient-Net}.
+\newblock {\em Axioms}, 11(1):34, 2022.
+
+\bibitem{nickparvar2021kaggle}
+M.~Nickparvar.
+\newblock Brain tumor {MRI} dataset.
+\newblock Kaggle, 2021.
+
+\bibitem{paszke2019pytorch}
+A.~Paszke, S.~Gross, F.~Massa, \etal
+\newblock {PyTorch}: An imperative style, high-performance deep learning
+  library.
+\newblock In {\em NeurIPS}, 2019.
+
+\bibitem{pedregosa2011sklearn}
+F.~Pedregosa, G.~Varoquaux, A.~Gramfort, \etal
+\newblock Scikit-learn: Machine learning in {P}ython.
+\newblock {\em Journal of Machine Learning Research}, 12:2825--2830, 2011.
+
+\bibitem{swati2019vgg}
+Z.~N.~K. Swati, Q.~Zhao, M.~Kabir, \etal
+\newblock Brain tumor classification for {MR} images using transfer learning
+  and fine-tuning.
+\newblock {\em Computerized Medical Imaging and Graphics}, 75:34--46, 2019.
+
+\bibitem{tan2019efficientnet}
+M.~Tan and Q.~V. Le.
+\newblock {EfficientNet}: Rethinking model scaling for convolutional neural
+  networks.
+\newblock In {\em ICML}, 2019.
+
+\bibitem{vanderwalt2014skimage}
+S.~van~der Walt, J.~L. Sch{\"o}nberger, J.~Nunez-Iglesias, F.~Boulogne, J.~D.
+  Warner, N.~Yager, E.~Gouillart, T.~Yu, and the scikit-image contributors.
+\newblock scikit-image: Image processing in {P}ython.
+\newblock {\em PeerJ}, 2:e453, 2014.
+
+\end{thebibliography}
+}
+
+\end{document}
