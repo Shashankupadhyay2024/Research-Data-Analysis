@@ -1,0 +1,4 @@
+Look at this brain MRI scan. Does it show a brain tumor?
+If it does, say which type it most looks like: glioma, meningioma, or pituitary. If it does not, the type is "none".
+Also give the probability (0-100) that the scan shows a tumor, and a one-sentence reason.
+Answer only with JSON.

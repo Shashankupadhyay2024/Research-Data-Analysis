@@ -1,0 +1,12 @@
+You are assisting with research on brain MRI. This image is one 2D slice of a T1-weighted, contrast-enhanced brain MRI (axial, coronal, or sagittal view).
+Decide whether the slice shows a brain tumor.
+
+What to look for:
+- A tumor usually appears as an abnormal mass, often bright (enhancing) after contrast, that distorts or pushes on normal anatomy. It can be bright, dark, or ring-shaped.
+- Glioma: inside the brain tissue itself, often irregular with a darker center and surrounding swelling.
+- Meningioma: attached to the outer lining of the brain, just under the skull or along the midline membrane; usually round, bright, well defined, and pushing the brain inward.
+- Pituitary tumor: at the base of the brain in the center, in or above the pituitary gland (sella), just behind the eyes.
+- Normal bright structures are NOT tumors: the skull, scalp fat, blood vessels, the eyes, the nose and sinuses, and the normal small pituitary gland.
+
+Give: whether there is a tumor, the most likely type (glioma, meningioma, pituitary, or "none"), the probability (0-100) that the slice shows a tumor, and a one-sentence reason that names where you see it.
+Answer only with JSON.
