@@ -1,0 +1,270 @@
+{
+  "n": 60,
+  "n_tumor": 30,
+  "models": {
+    "HOG + SVM": {
+      "accuracy": 0.9166666666666666,
+      "accuracy_ci": [
+        0.8193083153188752,
+        0.9638800759495141
+      ],
+      "recall": 1.0,
+      "recall_ci": [
+        0.8864829086095221,
+        1.0
+      ],
+      "specificity": 0.8333333333333334,
+      "specificity_ci": [
+        0.6643529481431982,
+        0.9266356575964831
+      ],
+      "tp": 30,
+      "tn": 25,
+      "fp": 5,
+      "fn": 0
+    },
+    "Small CNN": {
+      "accuracy": 0.8833333333333333,
+      "accuracy_ci": [
+        0.7782097940014187,
+        0.9423235259654995
+      ],
+      "recall": 1.0,
+      "recall_ci": [
+        0.8864829086095221,
+        1.0
+      ],
+      "specificity": 0.7666666666666667,
+      "specificity_ci": [
+        0.5907132766967574,
+        0.8820776078949878
+      ],
+      "tp": 30,
+      "tn": 23,
+      "fp": 7,
+      "fn": 0
+    },
+    "EfficientNet-B0": {
+      "accuracy": 1.0,
+      "accuracy_ci": [
+        0.9398260695220669,
+        0.9999999999999999
+      ],
+      "recall": 1.0,
+      "recall_ci": [
+        0.8864829086095221,
+        1.0
+      ],
+      "specificity": 1.0,
+      "specificity_ci": [
+        0.8864829086095221,
+        1.0
+      ],
+      "tp": 30,
+      "tn": 30,
+      "fp": 0,
+      "fn": 0
+    },
+    "LLM: plain question": {
+      "accuracy": 0.6166666666666667,
+      "accuracy_ci": [
+        0.4901736454040315,
+        0.7291191041511176
+      ],
+      "recall": 0.3,
+      "recall_ci": [
+        0.16664562643958933,
+        0.4787612101166018
+      ],
+      "specificity": 0.9333333333333333,
+      "specificity_ci": [
+        0.7867618227892791,
+        0.9815233646723066
+      ],
+      "tp": 9,
+      "tn": 28,
+      "fp": 2,
+      "fn": 21
+    },
+    "LLM: guided prompt": {
+      "accuracy": 0.5166666666666667,
+      "accuracy_ci": [
+        0.39307594850843575,
+        0.6382515871422999
+      ],
+      "recall": 1.0,
+      "recall_ci": [
+        0.8864829086095221,
+        1.0
+      ],
+      "specificity": 0.03333333333333333,
+      "specificity_ci": [
+        0.0059084379948573795,
+        0.16670751396958874
+      ],
+      "tp": 30,
+      "tn": 1,
+      "fp": 29,
+      "fn": 0
+    }
+  },
+  "llm": {
+    "LLM: plain question": {
+      "decision_from_tumor_flag": {
+        "accuracy": 0.6166666666666667,
+        "accuracy_ci": [
+          0.4901736454040315,
+          0.7291191041511176
+        ],
+        "recall": 0.3,
+        "recall_ci": [
+          0.16664562643958933,
+          0.4787612101166018
+        ],
+        "specificity": 0.9333333333333333,
+        "specificity_ci": [
+          0.7867618227892791,
+          0.9815233646723066
+        ],
+        "tp": 9,
+        "tn": 28,
+        "fp": 2,
+        "fn": 21
+      },
+      "decision_from_tumor_type": {
+        "accuracy": 0.6166666666666667,
+        "accuracy_ci": [
+          0.4901736454040315,
+          0.7291191041511176
+        ],
+        "recall": 0.3,
+        "recall_ci": [
+          0.16664562643958933,
+          0.4787612101166018
+        ],
+        "specificity": 0.9333333333333333,
+        "specificity_ci": [
+          0.7867618227892791,
+          0.9815233646723066
+        ],
+        "tp": 9,
+        "tn": 28,
+        "fp": 2,
+        "fn": 21
+      },
+      "decision_from_probability_50": {
+        "accuracy": 0.6166666666666667,
+        "accuracy_ci": [
+          0.4901736454040315,
+          0.7291191041511176
+        ],
+        "recall": 0.3,
+        "recall_ci": [
+          0.16664562643958933,
+          0.4787612101166018
+        ],
+        "specificity": 0.9333333333333333,
+        "specificity_ci": [
+          0.7867618227892791,
+          0.9815233646723066
+        ],
+        "tp": 9,
+        "tn": 28,
+        "fp": 2,
+        "fn": 21
+      },
+      "contradictions_flag_vs_type": 0,
+      "contradictions_flag_vs_probability": 0,
+      "probability_values": {
+        "0": 49,
+        "70": 8,
+        "80": 3
+      },
+      "distinct_reasons": 10,
+      "most_common_reason": "The scan does not show any abnormal masses or lesions that would suggest a brain tumor.",
+      "most_common_reason_count": 40,
+      "reasons_copied_from_prompt": 0,
+      "median_seconds": 3.34,
+      "total_minutes": 3.492833333333333
+    },
+    "LLM: guided prompt": {
+      "decision_from_tumor_flag": {
+        "accuracy": 0.5166666666666667,
+        "accuracy_ci": [
+          0.39307594850843575,
+          0.6382515871422999
+        ],
+        "recall": 1.0,
+        "recall_ci": [
+          0.8864829086095221,
+          1.0
+        ],
+        "specificity": 0.03333333333333333,
+        "specificity_ci": [
+          0.0059084379948573795,
+          0.16670751396958874
+        ],
+        "tp": 30,
+        "tn": 1,
+        "fp": 29,
+        "fn": 0
+      },
+      "decision_from_tumor_type": {
+        "accuracy": 0.5666666666666667,
+        "accuracy_ci": [
+          0.44103214654694856,
+          0.6842779960559936
+        ],
+        "recall": 0.3,
+        "recall_ci": [
+          0.16664562643958933,
+          0.4787612101166018
+        ],
+        "specificity": 0.8333333333333334,
+        "specificity_ci": [
+          0.6643529481431982,
+          0.9266356575964831
+        ],
+        "tp": 9,
+        "tn": 25,
+        "fp": 5,
+        "fn": 21
+      },
+      "decision_from_probability_50": {
+        "accuracy": 0.5666666666666667,
+        "accuracy_ci": [
+          0.44103214654694856,
+          0.6842779960559936
+        ],
+        "recall": 0.3,
+        "recall_ci": [
+          0.16664562643958933,
+          0.4787612101166018
+        ],
+        "specificity": 0.8333333333333334,
+        "specificity_ci": [
+          0.6643529481431982,
+          0.9266356575964831
+        ],
+        "tp": 9,
+        "tn": 25,
+        "fp": 5,
+        "fn": 21
+      },
+      "contradictions_flag_vs_type": 45,
+      "contradictions_flag_vs_probability": 45,
+      "probability_values": {
+        "0": 46,
+        "70": 13,
+        "80": 1
+      },
+      "distinct_reasons": 12,
+      "most_common_reason": "The image shows normal bright structures such as the skull, scalp fat, blood vessels, the eyes, the nose and sinuses, and the normal small pituitary gland.",
+      "most_common_reason_count": 39,
+      "reasons_copied_from_prompt": 39,
+      "median_seconds": 1.895,
+      "total_minutes": 1.8246666666666667
+    }
+  },
+  "prompts_agree": 0.2
+}

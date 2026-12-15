@@ -1,0 +1,465 @@
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+% ---- CVPR page layout: 6.875in x 8.875in text block, 0.3125in column gap
+\usepackage[letterpaper, textwidth=6.875in, textheight=8.875in, top=1in,
+            columnsep=0.3125in, headheight=0pt, headsep=0pt, footskip=0.4in,
+            hcentering]{geometry}
+\setlength{\parindent}{1pc}
+
+% ---- Fonts and standard packages (all part of every LaTeX installation)
+\usepackage{times}
+\usepackage{xspace}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[format=plain,labelformat=simple,labelsep=period,font=small]{caption}
+\usepackage[shortlabels,inline]{enumitem}
+\usepackage[hyphens]{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+\usepackage[capitalize]{cleveref}
+\crefname{section}{Sec.}{Secs.}  \Crefname{section}{Section}{Sections}
+\crefname{table}{Tab.}{Tabs.}    \Crefname{table}{Table}{Tables}
+\crefname{figure}{Fig.}{Figs.}   \Crefname{figure}{Figure}{Figures}
+
+% ---- CVPR-style title block, abstract and headings
+\makeatletter
+\def\@maketitle{%
+  \newpage\null\vskip .375in
+  \begin{center}
+    {\Large\bfseries \@title \par}\vspace*{24pt}
+    {\large\lineskip .5em\begin{tabular}[t]{c}\@author\end{tabular}\par}
+    \vskip .5em\vspace*{12pt}
+  \end{center}}
+\renewenvironment{abstract}%
+  {\centerline{\large\bfseries Abstract}\vspace*{12pt}\noindent\itshape\ignorespaces}%
+  {\vspace*{12pt}}
+\renewcommand\section{\@startsection{section}{1}{\z@}%
+  {-10pt plus -2pt minus -2pt}{7pt}{\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+  {-8pt plus -2pt minus -2pt}{5pt}{\fontsize{11}{13}\selectfont\bfseries}}
+\renewcommand\@seccntformat[1]{\csname the#1\endcsname.~}  % "1. Introduction"
+\renewcommand\@biblabel[1]{[#1]}
+% Shorthands used by CVPR papers
+\DeclareRobustCommand\onedot{\futurelet\@let@token\@onedot}
+\def\@onedot{\ifx\@let@token.\else.\null\fi\xspace}
+\def\eg{\emph{e.g}\onedot} \def\ie{\emph{i.e}\onedot}
+\def\etc{\emph{etc}\onedot} \def\etal{\emph{et al}\onedot}
+\makeatother
+\pagestyle{plain}
+
+\begin{document}
+
+\title{Can a Vision-Language Model Find Brain Tumors Without Training?\\
+A Zero-Shot Extension of Our BRISC Tumor-Detection Study}
+
+\author{
+Shashank Upadhyay,  Jacob Lee,  Neha Narige\\
+Indiana University Bloomington\\
+{\tt\small \ shaupad@iu.edu, jle62@iu.edu, nnarige@iu.edu}
+}
+
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+In our final project we trained three classifiers (HOG + SVM, a small CNN,
+and a fine-tuned EfficientNet-B0) to tell whether a brain MRI slice from the
+BRISC dataset shows a tumor. In this make-up project we ask whether a large
+vision-language model (VLM) can do the same job \emph{with no training at all}.
+We run Qwen2.5-VL (3B parameters) locally through Ollama, show it MRI slices
+with two different prompts, and force every answer into a JSON structure with a
+tumor flag, a tumor type, a probability, and a one-sentence reason. On a balanced
+sample of 60 test slices, the VLM is far behind every trained model. With a plain
+question it reaches 61.7\% accuracy but finds only 30\% of the tumors, while
+EfficientNet-B0 scores 100\% on the same slices. With a prompt that describes
+what tumors look like, it calls 59 of the 60 slices a tumor (100\% recall, 3.3\%
+specificity). Its saved answers show why: in 45 of 60 answers the guided prompt
+contradicts itself (tumor = true, but type ``none'' and probability 0\%), and 39
+of its 60 ``reasons'' simply repeat a sentence from the prompt. The two prompts
+agree on only 20\% of slices. A small general-purpose VLM is therefore not a
+substitute for a trained classifier on this task, and its explanations cannot be
+taken at face value.
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Large multimodal models such as ChatGPT, Claude, Gemini, and open models like
+Qwen2.5-VL can look at an image and answer questions about it. This makes them
+tempting for data mining: instead of collecting labels and training a
+classifier, one could simply \emph{ask} the model to label each image. For
+medical images this would be especially valuable, because expert labels are
+expensive.
+
+Our final project studied binary brain-tumor detection on the BRISC
+dataset~\cite{fateh2026brisc}. We trained three models on 1{,}200 MRI slices and
+tested them on 300: HOG features~\cite{dalal2005hog} with an
+SVM~\cite{cortes1995svm} (96.3\% accuracy), a small CNN trained from scratch
+(94.3\%), and an ImageNet-pretrained EfficientNet-B0~\cite{tan2019efficientnet}
+that we fine-tuned (98.7\%). All three needed labeled training data.
+
+In this make-up project we ask: \emph{with no training and no labeled data, can
+a vision-language model tell whether an MRI slice shows a tumor, and which type?
+How does it compare with the models we trained, and where and why does it
+fail?}
+
+\textbf{What is new compared with the final project:}
+\begin{enumerate}[nosep]
+  \item \textbf{A large model with zero training.} A vision-language model
+  labels the scans from a text prompt only; none of our training images are used.
+  \item \textbf{Two prompting strategies}: a plain question, and a
+  ``guided'' prompt that describes what each tumor type looks like on MRI.
+  \item \textbf{A new question.} The model also names the tumor type (glioma,
+  meningioma, pituitary, or none). The final project only answered tumor vs.\
+  no tumor.
+  \item \textbf{Explained answers and a failure analysis.} Every answer comes
+  with a probability and a one-sentence reason, which lets us check whether the
+  model is internally consistent and whether its explanations are real.
+\end{enumerate}
+The final project's three trained models serve as the baseline, scored on
+exactly the same slices.
+
+% =====================================================================
+\section{Related Work}
+\label{sec:related}
+
+\textbf{General VLMs on medical images.} Several studies have tested GPT-4V on
+medical images. Wu~\etal~\cite{wu2023gpt4v} evaluated it across 17 body systems
+and found that it recognizes imaging modalities and anatomy well but struggles to
+diagnose disease. Yan~\etal~\cite{yan2023gpt4v} evaluated it on medical visual
+question answering in pathology and radiology and concluded that its accuracy is
+too unreliable for real diagnosis. These are large, closed models; we test a small
+open model that runs on a laptop, and we measure its behavior on a specific
+data-mining task with a trained baseline.
+
+\textbf{Domain-specific VLMs.} LLaVA-Med~\cite{li2023llavamed} argues that
+general-domain VLMs lack understanding of biomedical images and adapts a general
+model with biomedical figure--caption data. We deliberately use a
+\emph{general-purpose} model to see how far it gets without any such adaptation.
+
+\textbf{The model we use.} Qwen2.5-VL~\cite{bai2025qwen25vl} is an open
+vision-language model family released in 3B, 7B, and 72B sizes; its report
+highlights strong document understanding and object localization. We use the
+3B version because it runs locally on a MacBook through
+Ollama~\cite{ollama}, which also lets us force answers into a JSON schema.
+Running locally keeps the MRI images on our own computer.
+
+\textbf{Our baseline.} Our final project compared classic features with trained
+CNNs on BRISC~\cite{fateh2026brisc}. The BRISC authors themselves report 99.2\%
+four-class accuracy with a trained EfficientNet-B0~\cite{fateh2026brisc}, which
+shows how well a trained model can do on this data.
+
+% =====================================================================
+\section{Method}
+\label{sec:method}
+
+\subsection{Data}
+We reuse the final project's data: 1{,}500 BRISC T1 contrast-enhanced MRI slices
+split into 1{,}200 training and 300 test slices. To keep the experiment short
+(a few minutes on a laptop), we draw a \textbf{balanced sample of 60 test
+slices} with a fixed random seed: 10 glioma, 10 meningioma, 10 pituitary, and 30
+with no tumor. A balanced sample makes recall and specificity equally
+well-measured; in the full test set only 20\% of slices are healthy. The VLM
+sees the original image (not our $128{\times}128$ version), resized to
+$336{\times}336$ pixels. No training slices are used at all.
+
+\subsection{Model and how it is queried}
+We run \textbf{Qwen2.5-VL 3B}~\cite{bai2025qwen25vl} (Ollama tag
+\texttt{qwen2.5vl:3b}) locally with Ollama on a MacBook Air. Each slice is sent
+as one chat message containing the image and a prompt. To make every answer
+machine-readable, we use Ollama's \emph{structured outputs}: the model must
+return JSON matching this schema:
+\begin{center}
+\small\texttt{\{"tumor": true/false,\\
+"tumor\_type": glioma|meningioma|pituitary|none,\\
+"tumor\_probability": 0--100, "reason": "..."\}}
+\end{center}
+Decoding uses temperature 0 and a fixed seed, so answers are repeatable. We use
+the \texttt{tumor} flag as the model's decision. Every answer, including the raw
+text and the time taken, is saved to a JSON-lines file.
+
+\subsection{Prompts}
+\textbf{Plain question:} ``Look at this brain MRI scan. Does it show a brain
+tumor? If it does, say which type it most looks like \ldots\ Also give the
+probability \ldots\ and a one-sentence reason.''
+
+\textbf{Guided prompt:} the same request, plus a short description of the task
+(one slice of a T1 contrast-enhanced MRI) and of what to look for: a tumor is an
+abnormal mass that distorts normal anatomy; gliomas sit inside the brain tissue;
+meningiomas are attached to the brain's outer lining; pituitary tumors sit at the
+base of the brain. It also lists normal bright structures that are \emph{not}
+tumors (skull, scalp fat, blood vessels, eyes, sinuses, the normal pituitary
+gland). The exact prompts are saved in our repository.
+
+\subsection{Baseline and evaluation}
+The baseline is the final project's three trained models (HOG + SVM, small CNN,
+EfficientNet-B0). We take their saved test predictions and score them on the
+\emph{same 60 slices}. For every model we report accuracy, precision, recall
+(tumors caught), specificity (healthy slices cleared), F1, and the counts of
+missed tumors and false alarms. For the VLM we also report AUROC computed from
+its stated probability, and its tumor-type accuracy. Because 60 slices is a small
+sample, we give 95\% Wilson confidence intervals.
+
+\subsection{Failure analysis}
+From the saved answers we measure: (i) how often the answer contradicts itself
+(tumor flag vs.\ tumor type vs.\ probability), (ii) how the score changes if the
+decision is read from a different field, (iii) how many different ``reasons'' the
+model gives and whether they copy the prompt, and (iv) how often the two prompts
+agree. We then inspect individual failures with the model's own explanation.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{VLM vs.\ trained models}
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{lcccccccccc}
+\toprule
+Model & Training & Accuracy & Precision & Recall & Specificity & F1 & AUROC & ``Tumor'' & Missed & False alarms \\
+\midrule
+HOG + SVM            & 1{,}200 slices & 91.7 & 85.7 & \textbf{100.0} & 83.3 & 92.3 & -- & 35 & \textbf{0} & 5 \\
+Small CNN            & 1{,}200 slices & 88.3 & 81.1 & \textbf{100.0} & 76.7 & 89.6 & -- & 37 & \textbf{0} & 7 \\
+EfficientNet-B0      & 1{,}200 slices & \textbf{100.0} & \textbf{100.0} & \textbf{100.0} & \textbf{100.0} & \textbf{100.0} & -- & 30 & \textbf{0} & \textbf{0} \\
+\midrule
+VLM, plain question  & none & 61.7 & 81.8 & 30.0 & 93.3 & 43.9 & 0.620 & 11 & 21 & 2 \\
+VLM, guided prompt   & none & 51.7 & 50.8 & \textbf{100.0} & 3.3 & 67.4 & 0.569 & 59 & \textbf{0} & 29 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Results on the same 60 test slices} (30 tumor, 30 no tumor), in
+\%. The trained models are the final project's models; the vision-language model
+(Qwen2.5-VL 3B) had no training. ``Tumor'' is how many of the 60 slices each
+model labeled as tumor (the true number is 30). AUROC uses the VLM's stated
+probability.}
+\label{tab:main}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/vlm_comparison.png}
+\caption{\textbf{Trained models (solid) vs.\ the vision-language model with no
+training (striped)} on the same 60 slices.}
+\label{fig:comparison}
+\end{figure*}
+
+\Cref{tab:main} and \cref{fig:comparison} show the main result: the VLM is far
+behind every trained model. EfficientNet-B0 classifies all 60 slices correctly,
+and even the simplest trained baseline (HOG + SVM) reaches 91.7\% accuracy.
+
+The two prompts fail in \emph{opposite} directions. With the plain question,
+the VLM is very conservative: it says ``tumor'' on only 11 of the 60 slices and
+misses 21 of the 30 tumors (30\% recall), although it rarely raises a false alarm
+(93.3\% specificity). With the guided prompt, it swings to the other extreme: it
+calls 59 of 60 slices a tumor, catching every tumor but clearing only one healthy
+slice (3.3\% specificity). Its 51.7\% accuracy is about what a coin flip would get
+on this balanced sample. The two prompts give the same tumor/no-tumor answer on
+only 20\% of the slices. The VLM's stated probabilities barely rank tumors above
+healthy slices (AUROC 0.620 and 0.569; 0.5 is chance).
+
+The 95\% confidence intervals confirm that the gap is not due to the small
+sample. HOG + SVM's accuracy interval is [0.82, 0.96], while the plain-question
+VLM's is [0.49, 0.73]. EfficientNet-B0's is [0.94, 1.00], and the guided VLM's is
+[0.39, 0.64]; the intervals do not overlap.
+
+\textbf{Speed.} The VLM needs 3.3\,s per slice with the plain question and 1.9\,s
+with the guided prompt (median), or 3.5 and 1.8 minutes for 60 slices. In the
+final project, each trained model was trained \emph{and} tested on all 300 test
+slices in 4 to 22 seconds on the same laptop.
+
+\subsection{Tumor type}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/vlm_type_confusion.png}
+\caption{\textbf{Tumor type}: truth (rows) vs.\ what the VLM said (columns).}
+\label{fig:types}
+\end{figure}
+
+\Cref{fig:types} shows the new four-class question. The VLM names the correct
+tumor type for only 1 of 30 tumors with the plain question (3.3\%) and 5 of 30
+with the guided prompt (16.7\%). Its four-class accuracy (48.3\% and 50.0\%)
+comes almost entirely from saying ``none'' for healthy slices. With the plain
+question, when it does report a tumor it almost always says ``pituitary'': 10 of
+its 11 tumor answers name pituitary, including all five gliomas it flagged. Of
+the tumor types, it catches gliomas most often (5 of 10 with the plain question),
+meningiomas less (3 of 10), and pituitary tumors least (1 of 10).
+
+\subsection{Where and why the model fails}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+Measured on the 60 saved answers & Plain & Guided \\
+\midrule
+Flag contradicts type (\eg tumor, ``none'') & 0 & 45 \\
+Flag contradicts probability (50\% cut) & 0 & 45 \\
+Different ``reasons'' given & 10 & 12 \\
+Most repeated reason used & 40$\times$ & 39$\times$ \\
+Reasons copied from the prompt & 0 & 39 \\
+\midrule
+Accuracy, decision from flag & 61.7 & 51.7 \\
+Accuracy, decision from type & 61.7 & 56.7 \\
+Accuracy, decision from probability & 61.7 & 56.7 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Consistency of the VLM's answers}, computed from the saved
+outputs.}
+\label{tab:consistency}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/vlm_failure_examples.png}
+\caption{\textbf{Failures with the model's own explanation.} Top: tumors the
+plain prompt missed; all four answers say there is no abnormal mass, including
+for a large, obvious meningioma (left). Bottom: healthy slices the guided prompt
+labeled as tumors; the answer says tumor = true, type = none, probability = 0\%,
+and the ``reason'' copies the prompt's list of normal structures.}
+\label{fig:failures}
+\end{figure*}
+
+\Cref{tab:consistency} and \cref{fig:failures} show what goes wrong.
+
+\textbf{The plain prompt defaults to ``no tumor''.} It answers ``no tumor'' on 49
+of 60 slices, using 0\% probability every time, and gives only 10 different
+reasons for 60 slices; one sentence (``The scan does not show any abnormal masses
+or lesions that would suggest a brain tumor.'') appears 40 times. The top row of
+\cref{fig:failures} shows this sentence attached to slices where the tumor is
+large and obvious to a human, such as the coronal meningioma on the left. The
+reason does not describe the image; it describes the default answer.
+
+\textbf{The guided prompt makes the answers contradict themselves.} In 45 of its
+60 answers, the guided prompt sets \texttt{tumor} to true but the type to
+``none'' and the probability to 0\%. In 39 answers the ``reason'' is a copy of
+the prompt's own list of normal structures (``The image shows normal bright
+structures such as the skull, scalp fat, blood vessels\ldots''). In other words,
+the model's type, probability, and reason all say ``healthy'', while its flag says
+``tumor''. If we read the decision from the type or the probability instead of the
+flag, accuracy rises from 51.7\% to 56.7\%, which is still far below every trained
+model.
+
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Why does the VLM fail?} The 3B model was trained on general images and
+text, not on MRI. Like GPT-4V in earlier studies~\cite{wu2023gpt4v,yan2023gpt4v},
+it can describe the image type but cannot reliably detect disease, and our
+3B-parameter model is far smaller than such commercial models. Its behavior looks less like reading the
+image and more like choosing a default answer that the prompt suggests: ``no''
+for a neutral question, ``yes'' for a prompt full of tumor descriptions.
+
+\textbf{Prompt sensitivity.} Changing only the wording of the prompt flipped the
+model's behavior from 30\% to 100\% recall and from 93\% to 3\% specificity, and
+the two prompts agree on just 20\% of slices. A trained model has no such
+dependency on wording. For data mining, this means VLM labels cannot be trusted
+without checking them against ground truth, and the prompt itself becomes a
+hidden hyperparameter.
+
+\textbf{Explanations are not evidence.} The ``reason'' field looks like an
+explanation, but it is often a repeated template or a sentence copied from the
+prompt, and in the guided run it even contradicts the model's own decision. We
+therefore do not treat the model's reasons as an explanation of what it saw.
+A likely contributor is the JSON schema we used: it asks for the
+\texttt{tumor} flag \emph{first} and the reason \emph{last}, so the model commits
+to an answer before ``explaining'' it. Asking for the reason first may help, but we
+did not test this.
+
+\textbf{Issues and limitations.} To keep the run to a few minutes, we used a
+balanced sample of 60 slices instead of all 300, one small model (3B), one run
+per prompt, and $336{\times}336$ images. A larger model (Qwen2.5-VL 7B or 72B), a
+medical VLM such as LLaVA-Med~\cite{li2023llavamed}, or few-shot examples in the
+prompt could do better; our code supports a few-shot prompt, but we did not run
+it to keep the experiment short. The 60-slice sample is small, which is why we
+report confidence intervals; the main gap is far larger than those intervals.
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We extended our BRISC tumor-detection project by asking a large vision-language
+model, Qwen2.5-VL 3B running locally, to label MRI slices with no training. On a
+balanced sample of 60 test slices it reached at best 61.7\% accuracy, compared
+with 91.7--100\% for our trained models, and it identified the tumor type for at
+most 5 of 30 tumors. Its behavior depended almost entirely on the prompt, and its
+structured answers often contradicted themselves or copied the prompt instead of
+describing the image. For this task, a small trained classifier is far more
+accurate, faster, and more consistent than a general-purpose VLM. Future work
+could test larger or medical VLMs, few-shot prompts, and schemas that ask for the
+reasoning before the decision, always checked against labeled data.
+
+% =====================================================================
+{\small
+\begin{thebibliography}{99}
+
+\bibitem{bai2025qwen25vl}
+S.~Bai, K.~Chen, X.~Liu, \etal
+\newblock {Qwen2.5-VL} technical report.
+\newblock {\em arXiv preprint arXiv:2502.13923}, 2025.
+
+\bibitem{cortes1995svm}
+C.~Cortes and V.~Vapnik.
+\newblock Support-vector networks.
+\newblock {\em Machine Learning}, 20(3):273--297, 1995.
+
+\bibitem{dalal2005hog}
+N.~Dalal and B.~Triggs.
+\newblock Histograms of oriented gradients for human detection.
+\newblock In {\em CVPR}, 2005.
+
+\bibitem{fateh2026brisc}
+A.~Fateh, Y.~Rezvani, S.~Moayedi, S.~Rezvani, F.~Fateh, M.~Fateh, and
+  V.~Abolghasemi.
+\newblock {BRISC}: Annotated dataset for brain tumor segmentation and
+  classification.
+\newblock {\em Scientific Data}, 13:361, 2026.
+
+\bibitem{li2023llavamed}
+C.~Li, C.~Wong, S.~Zhang, N.~Usuyama, H.~Liu, J.~Yang, T.~Naumann, H.~Poon,
+  and J.~Gao.
+\newblock {LLaVA-Med}: Training a large language-and-vision assistant for
+  biomedicine in one day.
+\newblock In {\em NeurIPS Datasets and Benchmarks Track}, 2023.
+
+\bibitem{ollama}
+Ollama.
+\newblock Run large language models locally.
+\newblock \url{https://ollama.com}, 2026.
+
+\bibitem{tan2019efficientnet}
+M.~Tan and Q.~V. Le.
+\newblock {EfficientNet}: Rethinking model scaling for convolutional neural
+  networks.
+\newblock In {\em ICML}, 2019.
+
+\bibitem{wu2023gpt4v}
+C.~Wu, J.~Lei, Q.~Zheng, W.~Zhao, W.~Lin, X.~Zhang, X.~Zhou, Z.~Zhao,
+  Y.~Zhang, Y.~Wang, and W.~Xie.
+\newblock Can {GPT-4V(ision)} serve medical applications? {C}ase studies on
+  {GPT-4V} for multimodal medical diagnosis.
+\newblock {\em arXiv preprint arXiv:2310.09909}, 2023.
+
+\bibitem{yan2023gpt4v}
+Z.~Yan, K.~Zhang, R.~Zhou, L.~He, X.~Li, and L.~Sun.
+\newblock Multimodal {ChatGPT} for medical applications: An experimental study
+  of {GPT-4V}.
+\newblock {\em arXiv preprint arXiv:2310.19061}, 2023.
+
+\end{thebibliography}
+}
+
+\end{document}
