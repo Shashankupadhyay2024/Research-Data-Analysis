@@ -1,0 +1,193 @@
+{
+  "n_scored": 60,
+  "results": {
+    "HOG + SVM": {
+      "accuracy": 0.9166666666666666,
+      "precision": 0.8571428571428571,
+      "recall": 1.0,
+      "specificity": 0.8333333333333334,
+      "f1": 0.923076923076923,
+      "tumors_found": 35,
+      "missed": 0,
+      "false_alarms": 5,
+      "n": 60,
+      "n_tumor": 30,
+      "caught_by_type": {
+        "glioma": 10,
+        "meningioma": 10,
+        "pituitary": 10
+      },
+      "false_alarms_by_plane": {
+        "axial": 2,
+        "coronal": 2,
+        "sagittal": 1
+      }
+    },
+    "Small CNN": {
+      "accuracy": 0.8833333333333333,
+      "precision": 0.8108108108108109,
+      "recall": 1.0,
+      "specificity": 0.7666666666666667,
+      "f1": 0.8955223880597014,
+      "tumors_found": 37,
+      "missed": 0,
+      "false_alarms": 7,
+      "n": 60,
+      "n_tumor": 30,
+      "caught_by_type": {
+        "glioma": 10,
+        "meningioma": 10,
+        "pituitary": 10
+      },
+      "false_alarms_by_plane": {
+        "axial": 1,
+        "coronal": 4,
+        "sagittal": 2
+      }
+    },
+    "EfficientNet-B0": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "specificity": 1.0,
+      "f1": 1.0,
+      "tumors_found": 30,
+      "missed": 0,
+      "false_alarms": 0,
+      "n": 60,
+      "n_tumor": 30,
+      "caught_by_type": {
+        "glioma": 10,
+        "meningioma": 10,
+        "pituitary": 10
+      },
+      "false_alarms_by_plane": {
+        "axial": 0,
+        "coronal": 0,
+        "sagittal": 0
+      }
+    },
+    "LLM: plain question": {
+      "accuracy": 0.6166666666666667,
+      "precision": 0.8181818181818182,
+      "recall": 0.3,
+      "specificity": 0.9333333333333333,
+      "f1": 0.43902439024390244,
+      "tumors_found": 11,
+      "missed": 21,
+      "false_alarms": 2,
+      "n": 60,
+      "n_tumor": 30,
+      "caught_by_type": {
+        "glioma": 5,
+        "meningioma": 3,
+        "pituitary": 1
+      },
+      "false_alarms_by_plane": {
+        "axial": 0,
+        "coronal": 1,
+        "sagittal": 1
+      },
+      "unanswered": 0,
+      "auroc": 0.62,
+      "type_accuracy_on_tumors": 0.03333333333333333,
+      "four_class_accuracy": 0.48333333333333334,
+      "type_confusion": [
+        [
+          0,
+          0,
+          5,
+          5
+        ],
+        [
+          1,
+          0,
+          2,
+          7
+        ],
+        [
+          0,
+          0,
+          1,
+          9
+        ],
+        [
+          0,
+          0,
+          2,
+          28
+        ]
+      ],
+      "median_seconds": 3.34,
+      "total_minutes": 3.492833333333334,
+      "model": "qwen2.5vl:3b",
+      "prompt": "simple",
+      "says_tumor_rate": 0.18333333333333332
+    },
+    "LLM: guided prompt": {
+      "accuracy": 0.5166666666666667,
+      "precision": 0.5084745762711864,
+      "recall": 1.0,
+      "specificity": 0.03333333333333333,
+      "f1": 0.6741573033707865,
+      "tumors_found": 59,
+      "missed": 0,
+      "false_alarms": 29,
+      "n": 60,
+      "n_tumor": 30,
+      "caught_by_type": {
+        "glioma": 10,
+        "meningioma": 10,
+        "pituitary": 10
+      },
+      "false_alarms_by_plane": {
+        "axial": 7,
+        "coronal": 12,
+        "sagittal": 10
+      },
+      "unanswered": 0,
+      "auroc": 0.5694444444444444,
+      "type_accuracy_on_tumors": 0.16666666666666666,
+      "four_class_accuracy": 0.5,
+      "type_confusion": [
+        [
+          4,
+          0,
+          0,
+          6
+        ],
+        [
+          3,
+          0,
+          0,
+          7
+        ],
+        [
+          0,
+          1,
+          1,
+          8
+        ],
+        [
+          5,
+          0,
+          0,
+          25
+        ]
+      ],
+      "median_seconds": 1.895,
+      "total_minutes": 1.8246666666666667,
+      "model": "qwen2.5vl:3b",
+      "prompt": "guided",
+      "says_tumor_rate": 0.9833333333333333
+    }
+  },
+  "agreement": {
+    "llm": "LLM: guided prompt",
+    "same_answer": 0.5166666666666667,
+    "both_wrong": 0,
+    "only_llm_wrong": 29,
+    "only_effnet_wrong": 0
+  },
+  "best_llm": "LLM: guided prompt"
+}

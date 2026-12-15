@@ -19,24 +19,22 @@ import numpy as np
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-from PIL import Image  # noqa: E402
+import matplotlib.pyplot as plt 
+from PIL import Image 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
-RESULTS = os.path.join(HERE, "Results")          # Make-Up/Results: LLM answers + everything this script makes
-FINAL = os.path.join(ROOT, "Results")            # the final project's saved predictions (the baseline)
+RESULTS = os.path.join(HERE, "Results")          
+FINAL = os.path.join(ROOT, "Results")            
 TYPES = ["glioma", "meningioma", "pituitary", "none"]
 PROMPT_NAMES = {"simple": "LLM: plain question", "guided": "LLM: guided prompt", "fewshot": "LLM: 4 examples"}
 
-
-# LOAD THE TEST SET, THE TRAINED MODELS' ANSWERS AND THE LLM'S ANSWERS
 d = np.load(os.path.join(ROOT, "BRISC Data", "brisc_prepped.npz"), allow_pickle=True)
 files, y, ttype, X = d["files_test"].astype(str), d["y_test"], d["tumor_test"].astype(str), d["X_test"]
 true_type = np.where(ttype == "no_tumor", "none", ttype)
 plane = pd.read_csv(os.path.join(ROOT, "BRISC Data", "brisc_images.csv")).set_index("file").loc[files, "plane"].to_numpy()
 
-models = {}  # name -> dict(pred, prob or None, type or None, extra)
+models = {} 
 for name, f in (("HOG + SVM", "hog_svm"), ("Small CNN", "small_cnn"), ("EfficientNet-B0", "efficientnet")):
     path = os.path.join(FINAL, f"{f}_predictions.npy")
     if os.path.exists(path):
@@ -65,7 +63,6 @@ llms = [m for m in models if models[m]["kind"] == "llm"]
 if not llms:
     raise SystemExit("No LLM answers yet. Run vlm_label.py first (see README).")
 
-# Score everything on the scans that EVERY LLM run has answered (all 300 after full runs)
 S = np.all([models[m]["have"] for m in llms], axis=0)
 print(f"Scoring on {S.sum()} test scans ({(y[S] == 1).sum()} tumor, {(y[S] == 0).sum()} no tumor)")
 
@@ -106,7 +103,6 @@ def score(m):
 
 R = {name: score(m) for name, m in models.items()}
 
-# Agreement between the best LLM prompt and the best trained model
 best_llm = max(llms, key=lambda m: R[m]["f1"])
 agree = {}
 if "EfficientNet-B0" in models:
@@ -115,8 +111,6 @@ if "EfficientNet-B0" in models:
     agree = {"llm": best_llm, "same_answer": float((a == b).mean()), "both_wrong": int((wa & wb).sum()),
              "only_llm_wrong": int((wa & ~wb).sum()), "only_effnet_wrong": int((~wa & wb).sum())}
 
-
-# REPORT CARD
 lines = [f"Vision LLM vs. trained models on {S.sum()} BRISC test scans "
          f"({(y[S] == 1).sum()} tumor, {(y[S] == 0).sum()} no tumor)",
          f"LLM: {models[llms[0]]['model']} via Ollama, temperature 0, no training", "",
@@ -151,7 +145,6 @@ json.dump({"n_scored": int(S.sum()), "results": R, "agreement": agree, "best_llm
           open(os.path.join(RESULTS, "vlm_summary.json"), "w"), indent=2)
 
 
-# CHART 1: TRAINED MODELS VS. LLM PROMPTS
 names = list(R)
 keys = [("accuracy", "Accuracy"), ("recall", "Recall"), ("specificity", "Specificity"), ("f1", "F1")]
 fig, ax = plt.subplots(figsize=(9, 4.2))
@@ -174,7 +167,6 @@ fig.tight_layout(rect=(0, 0, 1, 0.95))
 fig.savefig(os.path.join(RESULTS, "vlm_comparison.png"), dpi=150)
 plt.close(fig)
 
-# CHART 2: TUMOR TYPE CONFUSION (one panel per prompt)
 fig, axes = plt.subplots(1, len(llms), figsize=(3.6 * len(llms), 3.4), squeeze=False)
 for a, n in zip(axes[0], llms):
     cm = np.array(R[n]["type_confusion"])
@@ -190,7 +182,6 @@ fig.tight_layout()
 fig.savefig(os.path.join(RESULTS, "vlm_type_confusion.png"), dpi=150)
 plt.close(fig)
 
-# CHART 3: FAILURES OF THE BEST PROMPT, WITH THE MODEL'S OWN REASON
 m = models[best_llm]
 idx = np.where(S)[0]
 fn = [i for i in idx if y[i] == 1 and m["pred"][i] == 0]
