@@ -12,17 +12,17 @@ We look at brain MRI scans and decide, for each one, whether it shows a **tumor*
 
 ## Results
 
-Fill this in after running the models. Every report card and chart is in the `Results/` folder (start with `results_overview.png`).
+Results on the 300 test scans (240 tumor, 60 no tumor). Every report card and chart is in the `Results/` folder (start with `results_overview.png`).
 
 | | HOG + SVM | Small CNN | EfficientNet-B0 |
 |---|---|---|---|
-| **Accuracy** | | | |
-| Precision | | | |
-| Recall (tumors caught) | | | |
-| Specificity (healthy cleared) | | | |
-| F1 | | | |
-| Tumors found (really 240) | | | |
-| Time | | | |
+| **Accuracy** | 96.3% | 94.3% | **98.7%** |
+| Precision | 96.4% | 94.1% | **100%** |
+| Recall (tumors caught) | **99.2%** | **99.2%** | 98.3% |
+| Specificity (healthy cleared) | 85.0% | 75.0% | **100%** |
+| F1 | 97.7% | 96.6% | **99.2%** |
+| Tumors found (really 240) | 247 | 253 | 236 |
+| Time | 3.6s | 22s | 21s |
 
 ---
 
